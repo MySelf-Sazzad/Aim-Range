@@ -7,8 +7,23 @@ const HASH_SALT = process.env.JWT_SECRET || 'aim_range_visitor_salt_v1';
 const TMP_STORE_PATH = path.join(os.tmpdir(), 'aim-range-vercel-analytics.json');
 
 function getRedisConfig() {
-  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
-  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
+  let url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
+  let token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
+
+  if (!url || !token) {
+    // Support custom Vercel Storage variable prefixes (e.g. MYPREFIX_KV_REST_API_URL)
+    for (const key of Object.keys(process.env)) {
+      if (key.endsWith('_KV_REST_API_URL') || key.endsWith('_REDIS_REST_URL')) {
+        const tokenKey = key.replace(/_URL$/, '_TOKEN');
+        if (process.env[key] && process.env[tokenKey]) {
+          url = process.env[key];
+          token = process.env[tokenKey];
+          break;
+        }
+      }
+    }
+  }
+
   return url && token ? { url: url.replace(/\/+$/, ''), token } : null;
 }
 
