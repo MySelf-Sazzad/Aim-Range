@@ -43,14 +43,26 @@ async function redisCommand(redis, commandParts) {
   return data.result;
 }
 
-function hgetallArrayToMap(arr) {
+function hgetallArrayToMap(raw) {
   const out = {};
-  if (!Array.isArray(arr)) return out;
-  for (let i = 0; i + 1 < arr.length; i += 2) {
-    try {
-      out[arr[i]] = JSON.parse(arr[i + 1]);
-    } catch {
-      // ignore malformed entry
+  if (!raw) return out;
+  if (Array.isArray(raw)) {
+    for (let i = 0; i + 1 < raw.length; i += 2) {
+      try {
+        out[raw[i]] = JSON.parse(raw[i + 1]);
+      } catch {
+        // ignore malformed entry
+      }
+    }
+    return out;
+  }
+  if (typeof raw === 'object') {
+    for (const [k, v] of Object.entries(raw)) {
+      try {
+        out[k] = typeof v === 'string' ? JSON.parse(v) : v;
+      } catch {
+        // ignore malformed entry
+      }
     }
   }
   return out;
