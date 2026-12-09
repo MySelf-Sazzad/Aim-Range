@@ -189,3 +189,73 @@ test('Full API lifecycle: health, register, login, settings, validated score sub
   assert.equal(stats.lifetime.totalUniqueVisitors, 2);
   assert.ok(stats.liveSessions.some((s) => s.isPlaying && s.modeId === 'single-bot'));
 });
+
+test('Vercel serverless /api admin login, ping, and stats handlers work end-to-end', async () => {
+  const pingHandler = (await import('../api/analytics/ping.js')).default;
+  const loginHandler = (await import('../api/admin/login.js')).default;
+  const statsHandler = (await import('../api/admin/stats.js')).default;
+
+  const mockRes = () => {
+    const out = { statusCode: 200, body: null };
+    return {
+      out,
+      status(code) {
+        out.statusCode = code;
+        return this;
+      },
+      json(payload) {
+        out.body = payload;
+        return this;
+      },
+    };
+  };
+
+  // Track two IPs through Vercel ping handler
+  const rPing1 = mockRes();
+  await pingHandler(
+    {
+      method: 'POST',
+      headers: { 'x-forwarded-for': '198.51.100.12' },
+      body: { page: '/', isPlaying: false, eventType: 'visit' },
+    },
+    rPing1
+  );
+  assert.equal(rPing1.out.statusCode, 200);
+  assert.equal(rPing1.out.body.tracked, true);
+
+  const rPing2 = mockRes();
+  await pingHandler(
+    {
+      method: 'POST',
+      headers: { 'x-forwarded-for': '198.51.100.44' },
+      body: { page: '/arena', isPlaying: true, modeId: 'bot-reflex', weaponId: 'sheriff', eventType: 'play_start' },
+    },
+    rPing2
+  );
+  assert.equal(rPing2.out.statusCode, 200);
+
+  // Admin login handler rejects bad password and issues token for exact credentials
+  const rBad = mockRes();
+  await loginHandler({ method: 'POST', headers: {}, body: { username: 'admin', password: 'bad' } }, rBad);
+  assert.equal(rBad.out.statusCode, 401);
+
+  const rGood = mockRes();
+  await loginHandler(
+    { method: 'POST', headers: {}, body: { username: 'admin', password: 'aim admin range' } },
+    rGood
+  );
+  assert.equal(rGood.out.statusCode, 200);
+  assert.ok(rGood.out.body.token);
+
+  // Admin stats handler returns exact tracked counts
+  const rStats = mockRes();
+  await statsHandler(
+    { method: 'GET', headers: { authorization: `Bearer ${rGood.out.body.token}` } },
+    rStats
+  );
+  assert.equal(rStats.out.statusCode, 200);
+  assert.equal(rStats.out.body.today.totalVisitors, 2);
+  assert.equal(rStats.out.body.today.playersCount, 1);
+  assert.equal(rStats.out.body.playingNow, 1);
+  assert.equal(rStats.out.body.lifetime.totalUniqueVisitors, 2);
+});

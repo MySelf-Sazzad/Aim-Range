@@ -212,6 +212,15 @@ export function AdminPage() {
           </div>
         )}
 
+        {stats?.storageMode === 'ephemeral-tmp' && (
+          <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200 flex items-start gap-2">
+            <AlertCircle className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <strong className="text-white">Serverless Memory Mode Active:</strong> Live active users &amp; visits work right now, but Vercel serverless container memory resets periodically. To save 10-day / lifetime counts permanently, open your Vercel project → <strong>Storage → Connect Upstash Redis</strong> (zero code changes needed).
+            </div>
+          </div>
+        )}
+
         {/* Primary KPI Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <div className="esports-panel rounded-xl p-5 border border-emerald-500/30">

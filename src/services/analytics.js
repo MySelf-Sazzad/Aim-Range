@@ -44,8 +44,14 @@ export async function adminLogin(username, password) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, password }),
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
+  const text = await res.text();
+  let data = {};
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error('Admin API unreachable (non-JSON response). Ensure Vercel deployment includes api/ routes.');
+  }
+  if (!res.ok || !data.token) {
     throw new Error(data.error || 'Authentication failed');
   }
   setAdminToken(data.token);
