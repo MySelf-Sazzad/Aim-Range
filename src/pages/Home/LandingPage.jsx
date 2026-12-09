@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Crosshair, Play, Target, Sliders, Trophy, Zap, Shield, BarChart3 } from 'lucide-react';
+import { Crosshair, Play, Target, Sliders, Trophy, Shield, BarChart3 } from 'lucide-react';
 import { Navbar } from '../../components/Navbar/Navbar.jsx';
 import { TRAINING_MODE_LIST } from '../../game/modes/ModeConfig.js';
 import { WEAPON_LIST } from '../../game/weapons/WeaponConfig.js';
@@ -26,11 +26,7 @@ export function LandingPage() {
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,70,85,0.16),transparent_48%),radial-gradient(circle_at_bottom_left,rgba(56,189,248,0.1),transparent_45%)]" />
         <div className="mx-auto max-w-7xl px-4 sm:px-6 py-16 sm:py-24 relative">
           <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-red-500/40 bg-red-500/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-widest text-red-400">
-              <Zap className="h-3.5 w-3.5" />
-              Browser-Native Three.js 3D FPS Range
-            </div>
-            <h1 className="font-display mt-5 text-5xl sm:text-7xl font-bold uppercase tracking-tight text-white leading-[0.95]">
+            <h1 className="font-display text-5xl sm:text-7xl font-bold uppercase tracking-tight text-white leading-[0.95]">
               Precision Aim. <br />
               <span className="text-red-500">Zero Downloads.</span>
             </h1>
