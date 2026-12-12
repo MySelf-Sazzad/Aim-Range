@@ -1,8 +1,30 @@
 import React, { useMemo, useState } from 'react';
+import { History, ChevronRight } from 'lucide-react';
 import { AppLayout } from '../../layouts/AppLayout.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { TRAINING_MODE_LIST, TRAINING_MODES } from '../../game/modes/ModeConfig.js';
 import { WEAPON_LIST, getWeaponConfig } from '../../game/weapons/WeaponConfig.js';
+import { Button, EmptyState, PageHeader } from '../../components/ui/index.jsx';
+
+function ComparisonTile({ label, a, b, lowerBetter = false }) {
+  const diff = Number((b - a).toFixed(1));
+  const improved = lowerBetter ? diff < 0 : diff > 0;
+  const neutral = diff === 0;
+
+  return (
+    <div className="border border-line bg-black/15 p-3.5">
+      <div className="eyebrow text-[8px]">{label}</div>
+      <div className="mono mt-2 flex items-baseline gap-1.5 text-[13px] text-ink">
+        {a}
+        <ChevronRight className="h-3 w-3 text-faint" />
+        {b}
+      </div>
+      <div className={`mono mt-1 text-[10px] ${neutral ? 'text-faint' : improved ? 'text-ok' : 'text-danger'}`}>
+        {diff >= 0 ? `+${diff}` : diff}
+      </div>
+    </div>
+  );
+}
 
 export function HistoryPage() {
   const { sessions } = useApp();
@@ -26,152 +48,184 @@ export function HistoryPage() {
     });
   };
 
-  const sessionA = compareIds[0] !== undefined ? filtered[compareIds[0]] : null;
-  const sessionB = compareIds[1] !== undefined ? filtered[compareIds[1]] : null;
+  const sessionKey = (session, idx) => String(session.sessionId ?? `row-${idx}`);
+
+  // Track selections by session id so a background history sync cannot shift
+  // the comparison onto a different run.
+  const sessionA =
+    compareIds[0] !== undefined
+      ? filtered.find((session, idx) => sessionKey(session, idx) === compareIds[0]) || null
+      : null;
+  const sessionB =
+    compareIds[1] !== undefined
+      ? filtered.find((session, idx) => sessionKey(session, idx) === compareIds[1]) || null
+      : null;
 
   return (
     <AppLayout>
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="font-display text-3xl font-bold text-white uppercase">Training History</h1>
-            <p className="text-sm text-zinc-400">
-              Review every recorded session and select any two runs to compare performance side-by-side.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <select
-              value={modeFilter}
-              onChange={(e) => {
-                setModeFilter(e.target.value);
-                setCompareIds([]);
-              }}
-              className="rounded-lg border border-white/10 bg-black/50 px-3 py-2 text-xs text-zinc-200"
-            >
-              <option value="all">All Modes</option>
-              {TRAINING_MODE_LIST.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={weaponFilter}
-              onChange={(e) => {
-                setWeaponFilter(e.target.value);
-                setCompareIds([]);
-              }}
-              className="rounded-lg border border-white/10 bg-black/50 px-3 py-2 text-xs text-zinc-200"
-            >
-              <option value="all">All Weapons</option>
-              {WEAPON_LIST.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {/* Comparison Panel */}
-        {sessionA && sessionB && (
-          <div className="esports-panel rounded-xl p-5 border border-red-500/40">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="font-display text-lg font-bold text-white uppercase">Session Comparison</h2>
-              <button
-                onClick={() => setCompareIds([])}
-                className="text-xs text-zinc-400 hover:text-white cursor-pointer"
+        <PageHeader
+          eyebrow="Review / log"
+          title="Training log."
+          description="Every recorded session, with side-by-side comparison for any two runs. Select two rows to inspect the delta."
+          actions={
+            <div className="flex flex-wrap gap-1.5">
+              <select
+                value={modeFilter}
+                onChange={(e) => {
+                  setModeFilter(e.target.value);
+                  setCompareIds([]);
+                }}
+                className="field !w-auto"
               >
-                Clear Selection
-              </button>
+                <option value="all">All drills</option>
+                {TRAINING_MODE_LIST.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={weaponFilter}
+                onChange={(e) => {
+                  setWeaponFilter(e.target.value);
+                  setCompareIds([]);
+                }}
+                className="field !w-auto"
+              >
+                <option value="all">All weapons</option>
+                {WEAPON_LIST.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name}
+                  </option>
+                ))}
+              </select>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
-              {[
-                { label: 'Score', a: sessionA.score, b: sessionB.score },
-                { label: 'Accuracy %', a: sessionA.accuracy, b: sessionB.accuracy },
-                { label: 'Headshots', a: sessionA.headshots, b: sessionB.headshots },
-                { label: 'Avg Reaction (ms)', a: sessionA.avgReactionMs || 0, b: sessionB.avgReactionMs || 0, lowerBetter: true },
-                { label: 'Targets Destroyed', a: sessionA.targetsDestroyed, b: sessionB.targetsDestroyed },
-              ].map((m) => {
-                const diff = Number((m.b - m.a).toFixed(1));
-                const improved = m.lowerBetter ? diff < 0 : diff > 0;
-                return (
-                  <div key={m.label} className="rounded-lg border border-white/10 bg-black/35 p-3">
-                    <div className="text-zinc-500">{m.label}</div>
-                    <div className="font-mono-num mt-1 text-white font-semibold">
-                      {m.a} → {m.b}
-                    </div>
-                    <div className={`font-mono-num text-[11px] ${improved ? 'text-emerald-400' : 'text-zinc-400'}`}>
-                      {diff >= 0 ? `+${diff}` : diff}
-                    </div>
-                  </div>
-                );
-              })}
+          }
+        />
+
+        {sessionA && sessionB && (
+          <div className="panel overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+              <div>
+                <div className="eyebrow">Side by side</div>
+                <h2 className="mt-1 font-display text-lg font-medium text-ink">Session comparison</h2>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => setCompareIds([])}>
+                Clear selection
+              </Button>
+            </div>
+            <div className="grid grid-cols-2 gap-2 p-5 sm:grid-cols-3 lg:grid-cols-5">
+              <ComparisonTile label="Score" a={sessionA.score} b={sessionB.score} />
+              <ComparisonTile label="Accuracy %" a={sessionA.accuracy} b={sessionB.accuracy} />
+              <ComparisonTile label="Headshots" a={sessionA.headshots} b={sessionB.headshots} />
+              <ComparisonTile
+                label="Avg reaction (ms)"
+                a={sessionA.avgReactionMs || 0}
+                b={sessionB.avgReactionMs || 0}
+                lowerBetter
+              />
+              <ComparisonTile
+                label="Targets destroyed"
+                a={sessionA.targetsDestroyed}
+                b={sessionB.targetsDestroyed}
+              />
             </div>
           </div>
         )}
 
-        {/* History Table */}
-        <div className="esports-panel rounded-xl p-5 overflow-x-auto">
+        <div className="panel overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+            <div>
+              <div className="eyebrow">Recorded runs</div>
+              <h2 className="mt-1 font-display text-lg font-medium text-ink">
+                {filtered.length} {filtered.length === 1 ? 'session' : 'sessions'}
+              </h2>
+            </div>
+            <span className="mono text-[8.5px] uppercase tracking-[0.1em] text-faint">
+              {compareIds.length}/2 selected for comparison
+            </span>
+          </div>
+
           {filtered.length === 0 ? (
-            <p className="py-10 text-center text-sm text-zinc-500">No training sessions match the selected filters.</p>
+            <EmptyState
+              icon={History}
+              title="No sessions match these filters"
+              description="Adjust the drill or weapon filter, or run a new session to populate the log."
+              action={
+                <Button variant="accent" to="/training">
+                  Open drill catalog
+                </Button>
+              }
+            />
           ) : (
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-white/10 text-zinc-500 uppercase">
-                  <th className="py-2.5 pr-3">Compare</th>
-                  <th className="py-2.5 pr-4">Date</th>
-                  <th className="py-2.5 pr-4">Mode</th>
-                  <th className="py-2.5 pr-4">Weapon</th>
-                  <th className="py-2.5 pr-4">Difficulty</th>
-                  <th className="py-2.5 pr-4">Score</th>
-                  <th className="py-2.5 pr-4">Accuracy</th>
-                  <th className="py-2.5 pr-4">Hits / Shots</th>
-                  <th className="py-2.5 pr-4">HS</th>
-                  <th className="py-2.5">Avg React</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {filtered.map((s, idx) => {
-                  const checked = compareIds.includes(idx);
-                  return (
-                    <tr key={s.sessionId || idx} className={checked ? 'bg-red-500/10' : 'hover:bg-white/[0.02]'}>
-                      <td className="py-3 pr-3">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleCompare(idx)}
-                          className="accent-red-500 cursor-pointer"
-                        />
-                      </td>
-                      <td className="py-3 pr-4 text-zinc-400 whitespace-nowrap">
-                        {new Date(s.createdAt).toLocaleString()}
-                      </td>
-                      <td className="py-3 pr-4 font-medium text-white">
-                        {TRAINING_MODES[s.modeId]?.shortName || s.modeId}
-                      </td>
-                      <td className="py-3 pr-4 text-zinc-300">{getWeaponConfig(s.weaponId).name}</td>
-                      <td className="py-3 pr-4 capitalize text-zinc-400">{s.difficulty}</td>
-                      <td className="py-3 pr-4 font-mono-num font-bold text-red-400">
-                        {Number(s.score).toLocaleString()}
-                      </td>
-                      <td className="py-3 pr-4 font-mono-num text-emerald-400">{s.accuracy}%</td>
-                      <td className="py-3 pr-4 font-mono-num text-zinc-300">
-                        {s.totalHits} / {s.totalShots}
-                      </td>
-                      <td className="py-3 pr-4 font-mono-num text-cyan-400">{s.headshots}</td>
-                      <td className="py-3 font-mono-num text-zinc-300">
-                        {s.avgReactionMs ? `${s.avgReactionMs} ms` : '—'}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <div className="overflow-x-auto">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th className="w-16">Pair</th>
+                    <th>Date</th>
+                    <th>Drill</th>
+                    <th>Weapon</th>
+                    <th>Difficulty</th>
+                    <th>Hits / shots</th>
+                    <th>HS</th>
+                    <th>Reaction</th>
+                    <th>Accuracy</th>
+                    <th className="text-right">Score</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((session, idx) => {
+                    const key = sessionKey(session, idx);
+                    const checked = compareIds.includes(key);
+                    return (
+                      <tr key={key} className={checked ? 'bg-accent/[0.035]' : undefined}>
+                        <td>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleCompare(key)}
+                            className="checkbox"
+                            aria-label="Select session for comparison"
+                          />
+                        </td>
+                        <td className="mono whitespace-nowrap text-[10.5px] text-faint">
+                          {new Date(session.createdAt).toLocaleString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </td>
+                        <td>
+                          <span className="font-medium text-ink">
+                            {TRAINING_MODES[session.modeId]?.shortName || session.modeId}
+                          </span>
+                        </td>
+                        <td>{getWeaponConfig(session.weaponId).name}</td>
+                        <td className="capitalize">{session.difficulty}</td>
+                        <td className="mono">
+                          {session.totalHits} / {session.totalShots}
+                        </td>
+                        <td className="mono">{session.headshots}</td>
+                        <td className="mono">{session.avgReactionMs ? `${session.avgReactionMs} ms` : '—'}</td>
+                        <td className="mono text-ok">{session.accuracy}%</td>
+                        <td className="mono text-right text-[12.5px] font-medium text-ink">
+                          {Number(session.score).toLocaleString()}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
+
+        <p className="mono text-center text-[8.5px] uppercase leading-relaxed tracking-[0.1em] text-faint">
+          Sessions are stored locally in this browser and synced to your profile when signed in
+        </p>
       </div>
     </AppLayout>
   );

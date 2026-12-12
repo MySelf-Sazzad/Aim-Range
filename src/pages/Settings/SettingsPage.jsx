@@ -1,6 +1,14 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Monitor, Volume2, Gamepad2, Crosshair, Sliders, Play } from 'lucide-react';
+import {
+  ArrowUpRight,
+  Crosshair,
+  Gamepad2,
+  Monitor,
+  Play,
+  SlidersHorizontal,
+  Volume2,
+} from 'lucide-react';
 import { AppLayout } from '../../layouts/AppLayout.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { GRAPHICS_PRESETS, ARENA_THEMES } from '../../game/core/GameEngine.js';
@@ -9,6 +17,40 @@ import { WEAPON_LIST } from '../../game/weapons/WeaponConfig.js';
 import { DIFFICULTY_PRESETS, TRAINING_MODE_LIST } from '../../game/modes/ModeConfig.js';
 import { AudioManager } from '../../game/systems/AudioManager.js';
 import { calculateCmPer360, calculateEDPI } from '../../game/systems/SensitivitySystem.js';
+import {
+  Badge,
+  Button,
+  PageHeader,
+  RangeControl,
+  Segmented,
+  Toggle,
+} from '../../components/ui/index.jsx';
+
+function PanelHeading({ icon: Icon, title, description, action }) {
+  return (
+    <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
+      <div className="flex items-start gap-2.5">
+        <Icon className="mt-0.5 h-3.5 w-3.5 text-faint" strokeWidth={1.7} />
+        <div>
+          <h2 className="font-display text-base font-medium text-ink">{title}</h2>
+          {description && <p className="mt-0.5 text-[10.5px] text-faint">{description}</p>}
+        </div>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+function SelectField({ label, value, onChange, children }) {
+  return (
+    <label className="block">
+      <span className="eyebrow mb-1.5 block">{label}</span>
+      <select value={value} onChange={onChange} className="field">
+        {children}
+      </select>
+    </label>
+  );
+}
 
 export function SettingsPage() {
   const {
@@ -29,410 +71,341 @@ export function SettingsPage() {
   return (
     <AppLayout>
       <div className="space-y-6">
-        <div>
-          <h1 className="font-display text-3xl font-bold text-white uppercase">Platform Settings</h1>
-          <p className="text-sm text-zinc-400">
-            Configure graphics performance, audio channels, gameplay defaults, and quick access to sensitivity &amp; crosshair studios.
-          </p>
-        </div>
+        <PageHeader
+          eyebrow="System / preferences"
+          title="Platform settings."
+          description="Output, input, audio, and default range behaviour. Settings persist locally and sync to your profile when signed in."
+          actions={<Badge tone="neutral">Auto-saved</Badge>}
+        />
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Graphics & Performance */}
-          <div className="esports-panel rounded-xl p-6 space-y-5">
-            <h2 className="font-display text-xl font-bold text-white uppercase flex items-center gap-2">
-              <Monitor className="h-5 w-5 text-red-400" />
-              Graphics &amp; Performance
-            </h2>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
-                Graphics Quality Preset
-              </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {Object.values(GRAPHICS_PRESETS).map((gp) => (
-                  <button
-                    key={gp.id}
-                    onClick={() => updateGraphics({ quality: gp.id })}
-                    className={`rounded-lg border py-2.5 px-2 text-xs font-semibold capitalize cursor-pointer ${
-                      graphics.quality === gp.id
-                        ? 'border-red-500 bg-red-600/20 text-white'
-                        : 'border-white/10 bg-black/35 text-zinc-400 hover:text-white'
-                    }`}
-                  >
-                    {gp.id}
-                  </button>
-                ))}
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          <div className="panel xl:col-span-7">
+            <PanelHeading
+              icon={Monitor}
+              title="Graphics & performance"
+              description="Rendering load on the 3D range"
+            />
+            <div className="space-y-5 p-5">
+              <div>
+                <div className="eyebrow mb-2">Quality preset</div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {Object.values(GRAPHICS_PRESETS).map((preset) => {
+                    const active = graphics.quality === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        onClick={() => updateGraphics({ quality: preset.id })}
+                        className={`rounded-lg border py-2.5 text-[11px] font-medium capitalize transition-colors ${
+                          active
+                            ? 'border-accent/45 bg-accent/[0.06] text-ink'
+                            : 'border-line bg-black/15 text-faint hover:border-line-strong hover:text-ink'
+                        }`}
+                      >
+                        {preset.id}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-2 text-[10px] leading-relaxed text-faint">
+                  Use <span className="text-muted">Low</span> on integrated graphics or laptops to disable
+                  shadow maps and reduce fill load for a stable frame rate.
+                </p>
               </div>
-              <p className="mt-2 text-xs text-zinc-500">
-                Use <strong>Low</strong> on integrated graphics or laptops to disable real-time shadow maps and reduce pixel fill load for stable 60+ FPS.
-              </p>
-            </div>
 
-            <div>
-              <div className="flex justify-between text-xs mb-1">
-                <span className="text-zinc-300">Render Resolution Scale</span>
-                <span className="font-mono-num text-white">{Math.round(graphics.resolutionScale * 100)}%</span>
-              </div>
-              <input
-                type="range"
-                min="0.5"
-                max="1.25"
-                step="0.05"
+              <RangeControl
+                label="Render resolution scale"
                 value={graphics.resolutionScale}
-                onChange={(e) => updateGraphics({ resolutionScale: Number(e.target.value) })}
-                className="w-full accent-red-500"
+                valueLabel={`${Math.round(graphics.resolutionScale * 100)}%`}
+                min={0.5}
+                max={1.25}
+                step={0.05}
+                onChange={(value) => updateGraphics({ resolutionScale: value })}
+                hint="Lower values improve frame rate at the cost of sharpness."
               />
-            </div>
 
-            <div className="space-y-2.5 pt-1">
-              <label className="flex items-center justify-between rounded-lg border border-white/10 bg-black/30 p-3 text-xs cursor-pointer">
-                <div>
-                  <div className="font-semibold text-zinc-200">In-Game FPS Counter</div>
-                  <div className="text-zinc-500">Displays real-time frame rate in the 3D range</div>
-                </div>
-                <input
-                  type="checkbox"
+              <div className="space-y-2 border-t border-line pt-4">
+                <Toggle
                   checked={graphics.showFps}
-                  onChange={(e) => updateGraphics({ showFps: e.target.checked })}
-                  className="accent-red-500"
+                  onChange={(value) => updateGraphics({ showFps: value })}
+                  label="In-range FPS counter"
+                  description="Real-time frame rate and quality preset overlay"
                 />
-              </label>
-
-              <label className="flex items-center justify-between rounded-lg border border-white/10 bg-black/30 p-3 text-xs cursor-pointer">
-                <div>
-                  <div className="font-semibold text-zinc-200">V-Sync Frame Pacing (Browser RAF)</div>
-                  <div className="text-zinc-500">
-                    Browsers synchronize requestAnimationFrame to display refresh rate automatically.
-                  </div>
-                </div>
-                <input
-                  type="checkbox"
+                <Toggle
                   checked={graphics.vsyncNote}
-                  onChange={(e) => updateGraphics({ vsyncNote: e.target.checked })}
-                  className="accent-red-500"
+                  onChange={(value) => updateGraphics({ vsyncNote: value })}
+                  label="Frame pacing note"
+                  description="Browsers synchronize requestAnimationFrame to the display refresh rate"
                 />
-              </label>
+              </div>
             </div>
           </div>
 
-          {/* Audio Settings */}
-          <div className="esports-panel rounded-xl p-6 space-y-5">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-xl font-bold text-white uppercase flex items-center gap-2">
-                <Volume2 className="h-5 w-5 text-red-400" />
-                Audio Mixer
-              </h2>
-              <button
-                onClick={() => {
-                  AudioManager.init();
-                  AudioManager.playWeaponFire('vandal');
-                  setTimeout(() => AudioManager.playHit(true), 160);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs text-zinc-200 cursor-pointer"
+          <div className="panel xl:col-span-5">
+            <PanelHeading
+              icon={Volume2}
+              title="Audio mixer"
+              description="Synthesized weapon and UI channels"
+              action={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    AudioManager.init();
+                    AudioManager.playWeaponFire('vandal');
+                    setTimeout(() => AudioManager.playHit(true), 160);
+                  }}
+                >
+                  <Play className="h-3 w-3" />
+                  Test
+                </Button>
+              }
+            />
+            <div className="space-y-4 p-5">
+              {[
+                { key: 'masterVolume', label: 'Master' },
+                { key: 'weaponVolume', label: 'Weapons & reload' },
+                { key: 'environmentVolume', label: 'Hit & headshot feedback' },
+                { key: 'uiVolume', label: 'Interface & countdown' },
+              ].map((channel) => (
+                <RangeControl
+                  key={channel.key}
+                  label={channel.label}
+                  value={audio[channel.key] ?? 0.7}
+                  valueLabel={`${Math.round((audio[channel.key] ?? 0.7) * 100)}%`}
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  onChange={(value) => updateAudio({ [channel.key]: value })}
+                />
+              ))}
+              <div className="border-t border-line pt-4">
+                <Toggle
+                  checked={Boolean(audio.muted)}
+                  onChange={(value) => updateAudio({ muted: value })}
+                  label="Mute all audio"
+                  description="Silences every channel without changing levels"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="panel xl:col-span-8">
+            <PanelHeading
+              icon={Gamepad2}
+              title="Gameplay defaults"
+              description="Applied when a new range session starts"
+            />
+            <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
+              <SelectField
+                label="Default weapon"
+                value={gameplay.defaultWeapon}
+                onChange={(event) => updateGameplay({ defaultWeapon: event.target.value })}
               >
-                <Play className="h-3 w-3" /> Test Audio
-              </button>
+                {WEAPON_LIST.map((weapon) => (
+                  <option key={weapon.id} value={weapon.id}>
+                    {weapon.name}
+                  </option>
+                ))}
+              </SelectField>
+
+              <SelectField
+                label="Default drill"
+                value={gameplay.defaultMode}
+                onChange={(event) => updateGameplay({ defaultMode: event.target.value })}
+              >
+                {TRAINING_MODE_LIST.map((mode) => (
+                  <option key={mode.id} value={mode.id}>
+                    {mode.name}
+                  </option>
+                ))}
+              </SelectField>
+
+              <SelectField
+                label="Default difficulty"
+                value={gameplay.defaultDifficulty}
+                onChange={(event) => updateGameplay({ defaultDifficulty: event.target.value })}
+              >
+                {Object.values(DIFFICULTY_PRESETS).map((preset) => (
+                  <option key={preset.id} value={preset.id}>
+                    {preset.label}
+                  </option>
+                ))}
+              </SelectField>
+
+              <label className="block">
+                <span className="eyebrow mb-1.5 block">Default duration</span>
+                <div className="relative">
+                  <input
+                    type="number"
+                    min={15}
+                    max={180}
+                    step={15}
+                    value={gameplay.defaultDuration}
+                    onChange={(event) => updateGameplay({ defaultDuration: Number(event.target.value) || 60 })}
+                    className="field mono pr-8"
+                  />
+                  <span className="mono pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-faint">
+                    sec
+                  </span>
+                </div>
+              </label>
+
+              <div>
+                <div className="eyebrow mb-1.5">Target outline</div>
+                <div className="grid grid-cols-4 gap-1">
+                  {Object.values(ENEMY_OUTLINE_COLORS).map((color) => {
+                    const active = (gameplay.enemyOutlineColor || 'red') === color.id;
+                    return (
+                      <button
+                        key={color.id}
+                        type="button"
+                        onClick={() => updateGameplay({ enemyOutlineColor: color.id })}
+                        className={`flex items-center justify-center gap-1.5 rounded-md border py-2 text-[10px] transition-colors ${
+                          active
+                            ? 'border-line-strong bg-white/[0.05] text-ink'
+                            : 'border-line bg-black/15 text-faint hover:text-ink'
+                        }`}
+                      >
+                        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color.hex }} />
+                        {color.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <SelectField
+                label="Range theme"
+                value={gameplay.arenaTheme || 'aimlab-studio'}
+                onChange={(event) => updateGameplay({ arenaTheme: event.target.value })}
+              >
+                {Object.values(ARENA_THEMES).map((theme) => (
+                  <option key={theme.id} value={theme.id}>
+                    {theme.name}
+                  </option>
+                ))}
+              </SelectField>
             </div>
 
-            {[
-              { key: 'masterVolume', label: 'Master Volume' },
-              { key: 'weaponVolume', label: 'Weapon Shooting & Reload Volume' },
-              { key: 'environmentVolume', label: 'Hitmarker & Headshot Confirmation Volume' },
-              { key: 'uiVolume', label: 'UI & Countdown Volume' },
-            ].map((ch) => (
-              <div key={ch.key}>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="text-zinc-300">{ch.label}</span>
-                  <span className="font-mono-num text-white">{Math.round((audio[ch.key] ?? 0.7) * 100)}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.05"
-                  value={audio[ch.key] ?? 0.7}
-                  onChange={(e) => updateAudio({ [ch.key]: Number(e.target.value) })}
-                  className="w-full accent-red-500"
-                />
-              </div>
-            ))}
-
-            <label className="flex items-center justify-between rounded-lg border border-white/10 bg-black/30 p-3 text-xs cursor-pointer">
-              <span className="font-semibold text-zinc-200">Mute All Audio</span>
-              <input
-                type="checkbox"
-                checked={Boolean(audio.muted)}
-                onChange={(e) => updateAudio({ muted: e.target.checked })}
-                className="accent-red-500"
+            <div className="grid grid-cols-1 gap-3 border-t border-line p-5 sm:grid-cols-2">
+              <Toggle
+                checked={gameplay.requireReload ?? true}
+                onChange={(value) => updateGameplay({ requireReload: value })}
+                label="Magazine & reload"
+                description={
+                  (gameplay.requireReload ?? true)
+                    ? 'Normal magazine limit with reload timing'
+                    : 'Unlimited fire without reload'
+                }
               />
-            </label>
-          </div>
 
-          {/* Gameplay Defaults */}
-          <div className="esports-panel rounded-xl p-6 space-y-4">
-            <h2 className="font-display text-xl font-bold text-white uppercase flex items-center gap-2">
-              <Gamepad2 className="h-5 w-5 text-red-400" />
-              Gameplay Defaults
-            </h2>
+              <Toggle
+                checked={activeCrosshair.movementError}
+                onChange={(value) => saveCrosshairProfile({ ...activeCrosshair, movementError: value }, true)}
+                label="Crosshair movement error"
+                description={
+                  activeCrosshair.movementError
+                    ? 'Reticle expands while moving'
+                    : 'Reticle stays fixed while moving'
+                }
+              />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">Default Weapon</label>
-                <select
-                  value={gameplay.defaultWeapon}
-                  onChange={(e) => updateGameplay({ defaultWeapon: e.target.value })}
-                  className="w-full rounded-lg border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
-                >
-                  {WEAPON_LIST.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <Toggle
+                checked={Boolean(gameplay.minimalHud)}
+                onChange={(value) => updateGameplay({ minimalHud: value })}
+                label="Start with minimal HUD"
+                description="Hides telemetry panels in the 3D range"
+              />
 
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">Default Training Mode</label>
-                <select
-                  value={gameplay.defaultMode}
-                  onChange={(e) => updateGameplay({ defaultMode: e.target.value })}
-                  className="w-full rounded-lg border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
-                >
-                  {TRAINING_MODE_LIST.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">Default Difficulty</label>
-                <select
-                  value={gameplay.defaultDifficulty}
-                  onChange={(e) => updateGameplay({ defaultDifficulty: e.target.value })}
-                  className="w-full rounded-lg border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
-                >
-                  {Object.values(DIFFICULTY_PRESETS).map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">Default Duration (seconds)</label>
-                <input
-                  type="number"
-                  min={15}
-                  max={180}
-                  step={15}
-                  value={gameplay.defaultDuration}
-                  onChange={(e) => updateGameplay({ defaultDuration: Number(e.target.value) || 60 })}
-                  className="w-full rounded-lg border border-white/10 bg-black/50 px-3 py-2 font-mono-num text-xs text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">Bot &amp; Target Outline Color (Valorant Style)</label>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {Object.values(ENEMY_OUTLINE_COLORS).map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => updateGameplay({ enemyOutlineColor: c.id })}
-                      className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs cursor-pointer ${
-                        (gameplay.enemyOutlineColor || 'red') === c.id
-                          ? 'border-white bg-white/15 text-white font-semibold'
-                          : 'border-white/10 bg-black/40 text-zinc-400'
-                      }`}
-                    >
-                      <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: c.hex }} />
-                      {c.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">3D Shooting Range Theme</label>
-                <select
-                  value={gameplay.arenaTheme || 'aimlab-studio'}
-                  onChange={(e) => updateGameplay({ arenaTheme: e.target.value })}
-                  className="w-full rounded-lg border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
-                >
-                  {Object.values(ARENA_THEMES).map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Reload ON/OFF + Target Distance */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-              <div className="rounded-lg border border-white/10 bg-black/30 p-3.5 flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-xs font-semibold text-zinc-200">Weapon Reload System</div>
-                  <div className="text-[11px] text-zinc-500">
-                    {(gameplay.requireReload ?? true)
-                      ? 'ON: Magazine limit & reload active'
-                      : 'OFF: Unlimited fire without reload'}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => updateGameplay({ requireReload: !(gameplay.requireReload ?? true) })}
-                  className={`rounded-md px-3 py-1.5 text-xs font-bold border cursor-pointer ${
-                    (gameplay.requireReload ?? true)
-                      ? 'border-red-500 bg-red-600/20 text-white'
-                      : 'border-emerald-500 bg-emerald-600/20 text-emerald-300'
-                  }`}
-                >
-                  {(gameplay.requireReload ?? true) ? 'ON' : 'OFF (∞)'}
-                </button>
-              </div>
-
-              <div className="rounded-lg border border-white/10 bg-black/30 p-3.5 space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-zinc-200">Target / Bot Distance</span>
-                  <div className="flex gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => updateGameplay({ targetDistanceMode: 'dynamic' })}
-                      className={`rounded px-2 py-0.5 text-[11px] border cursor-pointer ${
-                        (gameplay.targetDistanceMode || 'dynamic') === 'dynamic'
-                          ? 'border-red-500 bg-red-500/20 text-white'
-                          : 'border-white/10 text-zinc-400'
-                      }`}
-                    >
-                      Dynamic
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => updateGameplay({ targetDistanceMode: 'fixed' })}
-                      className={`rounded px-2 py-0.5 text-[11px] border cursor-pointer ${
-                        gameplay.targetDistanceMode === 'fixed'
-                          ? 'border-red-500 bg-red-500/20 text-white'
-                          : 'border-white/10 text-zinc-400'
-                      }`}
-                    >
-                      Fixed ({gameplay.targetDistanceMeters || 18}m)
-                    </button>
-                  </div>
+              <div className="rounded-lg border border-line bg-black/20 p-3">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[11.5px] font-medium text-ink">Target distance</span>
+                  <Segmented
+                    size="sm"
+                    options={[
+                      { id: 'dynamic', label: 'Mixed' },
+                      { id: 'fixed', label: 'Fixed' },
+                    ]}
+                    value={gameplay.targetDistanceMode || 'dynamic'}
+                    onChange={(value) => updateGameplay({ targetDistanceMode: value })}
+                  />
                 </div>
                 {gameplay.targetDistanceMode === 'fixed' && (
-                  <div className="space-y-1.5">
-                    <input
-                      type="range"
-                      min="5"
-                      max="50"
-                      step="1"
+                  <div className="mt-2.5">
+                    <RangeControl
+                      label="Range to target"
                       value={gameplay.targetDistanceMeters || 18}
-                      onChange={(e) => updateGameplay({ targetDistanceMeters: Number(e.target.value) })}
-                      className="w-full accent-red-500"
+                      valueLabel={`${gameplay.targetDistanceMeters || 18} m`}
+                      min={5}
+                      max={50}
+                      step={1}
+                      onChange={(value) =>
+                        updateGameplay({ targetDistanceMode: 'fixed', targetDistanceMeters: value })
+                      }
                     />
-                    <div className="flex justify-between gap-1">
-                      {[10, 20, 30, 40, 50].map((d) => (
-                        <button
-                          key={d}
-                          type="button"
-                          onClick={() => updateGameplay({ targetDistanceMeters: d })}
-                          className={`flex-1 rounded py-0.5 text-[10px] font-mono-num border cursor-pointer ${
-                            (gameplay.targetDistanceMeters || 18) === d
-                              ? 'border-red-500 bg-red-500/20 text-white'
-                              : 'border-white/10 text-zinc-400'
-                          }`}
-                        >
-                          {d}m
-                        </button>
-                      ))}
-                    </div>
                   </div>
+                )}
+                {gameplay.targetDistanceMode !== 'fixed' && (
+                  <p className="mt-1 text-[10px] text-faint">Targets spawn at varied depths between 8–30 m.</p>
                 )}
               </div>
             </div>
-
-            {/* Crosshair Movement Error ON/OFF + Minimal HUD */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="rounded-lg border border-white/10 bg-black/30 p-3.5 flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-xs font-semibold text-zinc-200">Crosshair Movement Error</div>
-                  <div className="text-[11px] text-zinc-500">
-                    {activeCrosshair.movementError
-                      ? 'ON: Lines expand while moving'
-                      : 'OFF: Static crosshair while moving'}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    saveCrosshairProfile(
-                      { ...activeCrosshair, movementError: !activeCrosshair.movementError },
-                      true
-                    )
-                  }
-                  className={`rounded-md px-3 py-1.5 text-xs font-bold border cursor-pointer ${
-                    activeCrosshair.movementError
-                      ? 'border-red-500 bg-red-600/20 text-white'
-                      : 'border-emerald-500 bg-emerald-600/20 text-emerald-300'
-                  }`}
-                >
-                  {activeCrosshair.movementError ? 'ON' : 'OFF'}
-                </button>
-              </div>
-
-              <label className="flex items-center justify-between rounded-lg border border-white/10 bg-black/30 p-3.5 text-xs cursor-pointer">
-                <span className="font-semibold text-zinc-200">Start Range with Minimal HUD</span>
-                <input
-                  type="checkbox"
-                  checked={Boolean(gameplay.minimalHud)}
-                  onChange={(e) => updateGameplay({ minimalHud: e.target.checked })}
-                  className="accent-red-500"
-                />
-              </label>
-            </div>
           </div>
 
-          {/* Quick Summaries for Sensitivity & Crosshair */}
-          <div className="esports-panel rounded-xl p-6 space-y-4">
-            <h2 className="font-display text-xl font-bold text-white uppercase">Mouse &amp; Crosshair Profiles</h2>
-
-            <div className="rounded-lg border border-white/10 bg-black/35 p-4 flex items-center justify-between">
-              <div>
-                <div className="text-xs text-zinc-400 flex items-center gap-1.5">
-                  <Sliders className="h-3.5 w-3.5 text-red-400" /> Sensitivity &amp; DPI
-                </div>
-                <div className="font-mono-num mt-1 text-sm font-semibold text-white">
-                  {sensitivity.dpi} DPI • {sensitivity.sensitivity} Sens ({edpi} eDPI / {cm360} cm)
-                </div>
+          <div className="space-y-6 xl:col-span-4">
+            <div className="panel">
+              <div className="border-b border-line px-5 py-4">
+                <h2 className="font-display text-base font-medium text-ink">Calibration shortcuts</h2>
+                <p className="mt-0.5 text-[10.5px] text-faint">Your active input profile</p>
               </div>
-              <Link
-                to="/sensitivity"
-                className="rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 px-3.5 py-2 text-xs font-semibold text-white"
-              >
-                Edit Mouse
-              </Link>
+              <div className="divide-y divide-line">
+                <Link to="/sensitivity" className="group flex items-center justify-between gap-3 p-4 transition-colors hover:bg-white/[0.02]">
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <SlidersHorizontal className="h-3 w-3 text-faint" strokeWidth={1.7} />
+                      <span className="text-[11px] font-medium text-ink">Mouse & sensitivity</span>
+                    </div>
+                    <div className="mono mt-1 text-[9.5px] text-faint">
+                      {sensitivity.dpi} DPI · {sensitivity.sensitivity} · {edpi} eDPI · {cm360} cm
+                    </div>
+                  </div>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-faint transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent" strokeWidth={1.6} />
+                </Link>
+                <Link to="/crosshair" className="group flex items-center justify-between gap-3 p-4 transition-colors hover:bg-white/[0.02]">
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <Crosshair className="h-3 w-3 text-faint" strokeWidth={1.7} />
+                      <span className="text-[11px] font-medium text-ink">Crosshair studio</span>
+                    </div>
+                    <div className="mt-1 flex items-center gap-1.5 text-[9.5px] text-faint">
+                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: activeCrosshair.color }} />
+                      {activeCrosshair.name}
+                    </div>
+                  </div>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-faint transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent" strokeWidth={1.6} />
+                </Link>
+              </div>
             </div>
 
-            <div className="rounded-lg border border-white/10 bg-black/35 p-4 flex items-center justify-between">
-              <div>
-                <div className="text-xs text-zinc-400 flex items-center gap-1.5">
-                  <Crosshair className="h-3.5 w-3.5 text-cyan-400" /> Active Crosshair Profile
-                </div>
-                <div className="mt-1 flex items-center gap-2 text-sm font-semibold text-white">
-                  <span className="h-3 w-3 rounded-full" style={{ backgroundColor: activeCrosshair.color }} />
-                  <span>{activeCrosshair.name}</span>
-                </div>
+            <div className="panel">
+              <div className="border-b border-line px-5 py-4">
+                <h2 className="font-display text-base font-medium text-ink">Range inputs</h2>
+                <p className="mt-0.5 text-[10.5px] text-faint">Keyboard & pointer reference</p>
               </div>
-              <Link
-                to="/crosshair"
-                className="rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 px-3.5 py-2 text-xs font-semibold text-white"
-              >
-                Open Studio
-              </Link>
+              <dl className="space-y-2.5 p-5">
+                {[
+                  { action: 'Lock pointer / start', keys: 'Click' },
+                  { action: 'Switch weapon', keys: '1 – 4' },
+                  { action: 'Reload', keys: 'R' },
+                  { action: 'Toggle HUD', keys: 'H' },
+                  { action: 'Pause / release cursor', keys: 'Esc' },
+                ].map((row) => (
+                  <div key={row.action} className="flex items-center justify-between gap-3">
+                    <dt className="text-[10.5px] text-faint">{row.action}</dt>
+                    <dd className="kbd">{row.keys}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           </div>
         </div>

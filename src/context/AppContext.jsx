@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { DEFAULT_SENSITIVITY_SETTINGS } from '../game/systems/SensitivitySystem.js';
 import {
   CROSSHAIR_PRESETS,
@@ -108,6 +108,13 @@ export function AppProvider({ children }) {
     crosshairProfiles[0] ||
     DEFAULT_CROSSHAIR;
 
+  // Keep the latest user available to stable callbacks (engine event handlers can
+  // outlive the auth bootstrap and would otherwise capture a null user).
+  const userRef = useRef(user);
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
   // Keep AudioManager synced
   useEffect(() => {
     AudioManager.setSettings(audio);
@@ -136,13 +143,17 @@ export function AppProvider({ children }) {
       }
 
       if (Array.isArray(settingsData?.crosshairProfiles) && settingsData.crosshairProfiles.length > 0) {
+        // Capture the server-active profile before sanitizing (sanitization drops isActive).
+        const serverActive = settingsData.crosshairProfiles.find((c) => c.isActive);
         const sanitized = settingsData.crosshairProfiles.map(sanitizeCrosshairConfig);
         const required = [VALORANT_PRO_CYAN_1422, ...VALORANT_CUSTOM_PRESETS];
         const missing = required.filter((req) => !sanitized.some((p) => p.id === req.id));
         const withValorantPresets = missing.length > 0 ? [...sanitized, ...missing] : sanitized;
         setCrosshairProfiles(withValorantPresets);
-        const active = withValorantPresets.find((c) => c.isActive);
-        if (active) setActiveCrosshairId(active.id);
+        if (serverActive?.id) {
+          setActiveCrosshairId(serverActive.id);
+          localStorage.setItem(STORAGE_KEYS.ACTIVE_CROSSHAIR, JSON.stringify(serverActive.id));
+        }
       }
 
       if (settingsData?.defaultWeapon) {
@@ -303,6 +314,7 @@ export function AppProvider({ children }) {
 
   const recordCompletedSession = useCallback(
     async (summary) => {
+      const currentUser = userRef.current;
       const entry = {
         sessionId: `local-${Date.now()}`,
         createdAt: new Date().toISOString(),
@@ -312,13 +324,13 @@ export function AppProvider({ children }) {
       // Always store locally immediately
       setSessions((prev) => {
         const next = [entry, ...prev].slice(0, 200);
-        if (!user) {
+        if (!currentUser) {
           localStorage.setItem(STORAGE_KEYS.GUEST_HISTORY, JSON.stringify(next));
         }
         return next;
       });
 
-      if (user) {
+      if (currentUser) {
         try {
           const res = await apiRequest('/training/results', {
             method: 'POST',
@@ -331,7 +343,7 @@ export function AppProvider({ children }) {
       }
       return { savedToServer: false, isGuest: true };
     },
-    [user]
+    []
   );
 
   const handleAuthSuccess = useCallback(

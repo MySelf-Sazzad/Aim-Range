@@ -1,129 +1,130 @@
 import React from 'react';
 import { Award, RotateCcw, LayoutDashboard, ArrowRight, TrendingUp, TrendingDown } from 'lucide-react';
+import { Badge, Button, InlineStat } from '../ui/index.jsx';
 
 export function ResultsModal({ result, personalBest, previousAttempt, saveStatus, onReplay, onSelectMode, onDashboard }) {
   if (!result) return null;
 
-  const isNewRecord = personalBest ? result.score >= personalBest && result.score > 0 : result.score > 0;
+  const isNewRecord = result.score > (personalBest || 0);
   const scoreDelta = previousAttempt ? result.score - previousAttempt.score : null;
   const accDelta = previousAttempt ? (result.accuracy - previousAttempt.accuracy).toFixed(1) : null;
 
-  const metrics = [
-    { label: 'Score', value: result.score.toLocaleString(), highlight: true },
+  const primaryMetrics = [
     { label: 'Accuracy', value: `${result.accuracy}%` },
-    { label: 'Total Shots', value: result.totalShots },
-    { label: 'Hits / Misses', value: `${result.totalHits} / ${result.totalMisses}` },
-    { label: 'Headshots', value: `${result.headshots} (${result.headshotPercentage}%)` },
-    { label: 'Avg Reaction', value: result.avgReactionMs ? `${result.avgReactionMs} ms` : '—' },
-    { label: 'Best Reaction', value: result.bestReactionMs ? `${result.bestReactionMs} ms` : '—' },
-    { label: 'Targets Destroyed', value: result.targetsDestroyed },
-    { label: 'Score / Min', value: result.scorePerMinute.toLocaleString() },
-    { label: 'Shots / Min', value: result.shotsPerMinute },
+    { label: 'Avg reaction', value: result.avgReactionMs ? `${result.avgReactionMs} ms` : '—' },
+    { label: 'Headshots', value: `${result.headshots}`, hint: `${result.headshotPercentage}% of hits` },
+    { label: 'Targets down', value: result.targetsDestroyed },
+  ];
+
+  const secondaryMetrics = [
+    { label: 'Shots fired', value: result.totalShots },
+    { label: 'Hits', value: result.totalHits },
+    { label: 'Misses', value: result.totalMisses },
+    { label: 'Score / min', value: result.scorePerMinute.toLocaleString() },
+    { label: 'Shots / min', value: result.shotsPerMinute },
+    { label: 'Best reaction', value: result.bestReactionMs ? `${result.bestReactionMs} ms` : '—' },
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-      <div className="w-full max-w-3xl esports-panel rounded-xl border border-white/15 p-6 sm:p-8 shadow-2xl">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md">
+      <div className="panel relative w-full max-w-3xl overflow-hidden">
+        <div className="scan-line" />
+
+        <div className="relative flex flex-wrap items-start justify-between gap-4 border-b border-line px-6 py-5 sm:px-7">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="rounded bg-red-600/20 border border-red-500/40 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-red-400">
-                Training Complete
-              </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="eyebrow">Session complete</span>
               {isNewRecord && (
-                <span className="inline-flex items-center gap-1 rounded bg-amber-500/20 border border-amber-400/40 px-2.5 py-0.5 text-xs font-semibold text-amber-300">
-                  <Award className="h-3.5 w-3.5" />
-                  Personal Best
-                </span>
+                <Badge tone="accent">
+                  <Award className="h-2.5 w-2.5" strokeWidth={2} />
+                  Personal best
+                </Badge>
               )}
             </div>
-            <h2 className="font-display mt-2 text-3xl font-bold text-white uppercase tracking-wide">
+            <h2 className="mt-2 font-display text-[26px] font-medium leading-tight tracking-[-0.03em] text-ink">
               {result.modeName}
             </h2>
-            <p className="text-sm text-zinc-400">
-              Weapon: <span className="text-zinc-200 font-medium">{result.weaponName}</span> • Difficulty:{' '}
-              <span className="text-zinc-200 font-medium capitalize">{result.difficulty}</span> • Duration:{' '}
-              <span className="text-zinc-200 font-medium">{result.durationSeconds}s</span>
+            <p className="mono mt-1.5 text-[9px] uppercase tracking-[0.1em] text-faint">
+              {result.weaponName} · {result.difficulty} · {result.durationSeconds}s
             </p>
           </div>
 
           <div className="text-right">
-            <div className="text-xs uppercase tracking-wider text-zinc-500">Personal Best</div>
-            <div className="font-mono-num text-2xl font-bold text-amber-400">
+            <div className="eyebrow">Best on record</div>
+            <div className="mono mt-1.5 text-xl font-medium text-accent">
               {Math.max(personalBest || 0, result.score).toLocaleString()}
             </div>
-            {saveStatus && (
-              <div className="mt-1 text-xs text-zinc-400">{saveStatus}</div>
-            )}
+            {saveStatus && <div className="mt-1 text-[10px] text-faint">{saveStatus}</div>}
           </div>
         </div>
 
-        {/* Metrics Grid */}
-        <div className="mt-6 grid grid-cols-2 sm:grid-cols-5 gap-3">
-          {metrics.map((m) => (
-            <div
-              key={m.label}
-              className={`rounded-lg border p-3 ${
-                m.highlight
-                  ? 'border-red-500/40 bg-red-500/10'
-                  : 'border-white/10 bg-white/[0.03]'
-              }`}
-            >
-              <div className="text-[11px] uppercase tracking-wider text-zinc-400">{m.label}</div>
-              <div
-                className={`font-mono-num mt-1 text-lg font-bold ${
-                  m.highlight ? 'text-red-400' : 'text-white'
-                }`}
-              >
-                {m.value}
+        <div className="relative grid grid-cols-1 gap-6 px-6 py-6 sm:px-7 md:grid-cols-12">
+          <div className="md:col-span-5">
+            <div className="eyebrow">Final score</div>
+            <div className="mono mt-2 text-[54px] font-medium leading-none tracking-[-0.04em] text-ink sm:text-[64px]">
+              {result.score.toLocaleString()}
+            </div>
+            {previousAttempt && (
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] ${
+                    scoreDelta >= 0
+                      ? 'border-ok/25 bg-ok/[0.08] text-ok'
+                      : 'border-danger/25 bg-danger/[0.08] text-danger'
+                  }`}
+                >
+                  {scoreDelta >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                  {scoreDelta >= 0 ? `+${scoreDelta}` : scoreDelta} pts
+                </span>
+                <span
+                  className={`mono text-[10.5px] ${
+                    Number(accDelta) >= 0 ? 'text-ok' : 'text-danger'
+                  }`}
+                >
+                  {Number(accDelta) >= 0 ? `+${accDelta}` : accDelta}% accuracy
+                </span>
               </div>
-            </div>
-          ))}
-        </div>
+            )}
 
-        {/* Previous Attempt Comparison */}
-        {previousAttempt && (
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-black/30 px-4 py-3 text-sm">
-            <span className="text-zinc-400">
-              Comparison vs previous <span className="text-zinc-200">{result.modeName}</span> attempt (Score:{' '}
-              <span className="font-mono-num text-zinc-200">{previousAttempt.score.toLocaleString()}</span>, Acc:{' '}
-              <span className="font-mono-num text-zinc-200">{previousAttempt.accuracy}%</span>)
-            </span>
-            <div className="flex items-center gap-4 font-mono-num font-semibold">
-              <span className={`inline-flex items-center gap-1 ${scoreDelta >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                {scoreDelta >= 0 ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
-                {scoreDelta >= 0 ? `+${scoreDelta}` : scoreDelta} pts
-              </span>
-              <span className={Number(accDelta) >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                {Number(accDelta) >= 0 ? `+${accDelta}%` : `${accDelta}%`} acc
-              </span>
+            <div className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line pt-5">
+              {primaryMetrics.map((metric) => (
+                <InlineStat key={metric.label} label={metric.label} value={metric.value} />
+              ))}
             </div>
           </div>
-        )}
 
-        {/* Actions */}
-        <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
-          <button
-            onClick={onDashboard}
-            className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 px-4 py-2.5 text-sm font-medium text-zinc-200 cursor-pointer"
-          >
-            <LayoutDashboard className="h-4 w-4" />
-            Dashboard
-          </button>
-          <button
-            onClick={onSelectMode}
-            className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 px-4 py-2.5 text-sm font-medium text-zinc-200 cursor-pointer"
-          >
-            <span>Change Mode</span>
-            <ArrowRight className="h-4 w-4" />
-          </button>
-          <button
-            onClick={onReplay}
-            className="inline-flex items-center gap-2 rounded-lg bg-red-600 hover:bg-red-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-red-600/25 cursor-pointer"
-          >
-            <RotateCcw className="h-4 w-4" />
-            Play Again
-          </button>
+          <div className="md:col-span-7 md:border-l md:border-line md:pl-6">
+            <div className="eyebrow">Full telemetry</div>
+            <dl className="mt-3 divide-y divide-line">
+              {secondaryMetrics.map((metric) => (
+                <div key={metric.label} className="flex items-center justify-between gap-3 py-2">
+                  <dt className="text-[11px] text-faint">{metric.label}</dt>
+                  <dd className="mono text-[11.5px] font-medium text-muted">{metric.value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-4 text-[10.5px] leading-relaxed text-faint">
+              This run has been added to your training log. Personal records and verified leaderboard entries update
+              automatically when signed in.
+            </p>
+          </div>
+        </div>
+
+        <div className="relative flex flex-wrap items-center justify-between gap-3 border-t border-line bg-black/20 px-6 py-4 sm:px-7">
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="md" onClick={onDashboard}>
+              <LayoutDashboard className="h-3.5 w-3.5" strokeWidth={1.7} />
+              Dashboard
+            </Button>
+            <Button variant="ghost" size="md" onClick={onSelectMode}>
+              Change drill
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.7} />
+            </Button>
+          </div>
+          <Button variant="accent" size="md" onClick={onReplay}>
+            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.9} />
+            Run it again
+          </Button>
         </div>
       </div>
     </div>

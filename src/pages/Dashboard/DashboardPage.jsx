@@ -1,179 +1,313 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Play, Clock, Target, Crosshair, Zap, Award, User, ArrowUpRight } from 'lucide-react';
+import {
+  Play,
+  ArrowUpRight,
+  Crosshair,
+  Target,
+  Clock,
+  Award,
+  Zap,
+  ChevronRight,
+} from 'lucide-react';
 import { AppLayout } from '../../layouts/AppLayout.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { computeDashboardStats } from '../../services/statistics.js';
 import { SimpleLineChart } from '../../components/ScoreBoard/PerformanceCharts.jsx';
 import { TRAINING_MODES } from '../../game/modes/ModeConfig.js';
 import { getWeaponConfig } from '../../game/weapons/WeaponConfig.js';
+import { calculateCmPer360, calculateEDPI } from '../../game/systems/SensitivitySystem.js';
+import {
+  Badge,
+  Button,
+  EmptyState,
+  PageHeader,
+  StatTile,
+} from '../../components/ui/index.jsx';
+
+function formatDuration(sec) {
+  const mins = Math.floor(sec / 60);
+  const rem = Math.round(sec % 60);
+  return mins > 0 ? `${mins}m ${rem}s` : `${rem}s`;
+}
+
+function SetupItem({ label, value, hint, to, dotColor }) {
+  return (
+    <Link
+      to={to}
+      className="group flex items-center justify-between gap-3 px-4 py-4 transition-colors hover:bg-white/[0.02]"
+    >
+      <div className="min-w-0">
+        <div className="eyebrow text-[8.5px]">{label}</div>
+        <div className="mt-1.5 flex items-center gap-2 truncate text-[12px] font-medium text-ink">
+          {dotColor && <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: dotColor }} />}
+          <span className="truncate">{value}</span>
+        </div>
+        <div className="mono mt-1 truncate text-[8.5px] uppercase tracking-[0.1em] text-faint">{hint}</div>
+      </div>
+      <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-faint transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent" strokeWidth={1.6} />
+    </Link>
+  );
+}
 
 export function DashboardPage() {
-  const { user, isGuest, sessions, gameplay } = useApp();
+  const { user, isGuest, sessions, gameplay, activeCrosshair, sensitivity } = useApp();
   const navigate = useNavigate();
   const stats = computeDashboardStats(sessions);
 
-  const formatDuration = (sec) => {
-    const mins = Math.floor(sec / 60);
-    const rem = sec % 60;
-    return mins > 0 ? `${mins}m ${rem}s` : `${rem}s`;
-  };
+  const edpi = calculateEDPI(sensitivity.dpi, sensitivity.sensitivity);
+  const cm360 = calculateCmPer360(sensitivity.dpi, sensitivity.sensitivity);
+  const defaultMode = TRAINING_MODES[gameplay.defaultMode] || TRAINING_MODES.static;
+  const defaultWeapon = getWeaponConfig(gameplay.defaultWeapon);
+  const today = new Date().toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
 
   return (
     <AppLayout>
       <div className="space-y-6">
-        {/* Player Header */}
-        <div className="esports-panel rounded-xl p-6 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="h-14 w-14 rounded-xl border border-red-500/40 bg-red-500/15 flex items-center justify-center overflow-hidden">
-              {user?.avatarUrl ? (
-                <img src={user.avatarUrl} alt={user.username} className="h-full w-full object-cover" />
-              ) : (
-                <User className="h-7 w-7 text-red-400" />
+        <PageHeader
+          eyebrow={`Overview / ${today}`}
+          title={
+            <>
+              Welcome back, {user ? user.username : 'operator'}
+              <span className="text-accent">.</span>
+            </>
+          }
+          description={
+            isGuest
+              ? 'You are training as a guest. Sessions are stored locally in this browser — sign in to sync history, settings, and verified leaderboard runs.'
+              : 'Every session is synced to your profile. Review the signal, adjust the setup, and go again.'
+          }
+          actions={
+            <>
+              {isGuest && (
+                <Button to="/auth" variant="outline">
+                  Sync progress
+                </Button>
               )}
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-display text-2xl sm:text-3xl font-bold text-white uppercase">
-                  {user ? user.username : 'Guest Operator'}
-                </h1>
-                <span className="rounded border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] text-zinc-400">
-                  {isGuest ? 'Local Guest Profile' : 'Verified Agent'}
-                </span>
-              </div>
-              <p className="text-xs text-zinc-400 mt-0.5">
-                {isGuest
-                  ? 'Training stats are saved locally in your browser. Sign in to sync globally & compete on leaderboards.'
-                  : 'All sessions synced to database and validated on global leaderboards.'}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            {isGuest && (
-              <Link
-                to="/auth"
-                className="rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 px-4 py-2.5 text-xs font-semibold text-zinc-200"
+              <Button
+                variant="accent"
+                onClick={() =>
+                  navigate(
+                    `/arena?mode=${gameplay.defaultMode || 'static'}&weapon=${gameplay.defaultWeapon || 'vandal'}`
+                  )
+                }
               >
-                Sign In / Register
-              </Link>
-            )}
-            <button
-              onClick={() =>
-                navigate(`/arena?mode=${gameplay.defaultMode || 'static'}&weapon=${gameplay.defaultWeapon || 'vandal'}`)
-              }
-              className="inline-flex items-center gap-2 rounded-lg bg-red-600 hover:bg-red-500 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white cursor-pointer"
-            >
-              <Play className="h-4 w-4 fill-current" />
-              Start Quick Session
-            </button>
-          </div>
+                <Play className="h-3.5 w-3.5 fill-current" />
+                Start session
+              </Button>
+            </>
+          }
+        />
+
+        <div className="panel grid grid-cols-1 divide-y divide-line sm:grid-cols-2 sm:divide-y-0 sm:divide-x lg:grid-cols-4">
+          <SetupItem
+            label="Default drill"
+            value={defaultMode.shortName}
+            hint={`Mode ${String(defaultMode.number).padStart(2, '0')} / ${defaultMode.category}`}
+            to="/training"
+          />
+          <SetupItem
+            label="Primary weapon"
+            value={defaultWeapon.name}
+            hint={defaultWeapon.firingModeLabel}
+            to="/weapons"
+          />
+          <SetupItem
+            label="Active crosshair"
+            value={activeCrosshair.name}
+            hint="1:1 render sync"
+            to="/crosshair"
+            dotColor={activeCrosshair.color}
+          />
+          <SetupItem
+            label="Mouse calibration"
+            value={`${edpi} eDPI`}
+            hint={`${cm360} cm / 360°`}
+            to="/sensitivity"
+          />
         </div>
 
-        {/* KPI Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[
-            { label: 'Total Sessions', value: stats.totalSessions, icon: Target, color: 'text-white' },
-            { label: 'Practice Time', value: formatDuration(stats.totalPracticeSeconds), icon: Clock, color: 'text-sky-400' },
-            { label: 'Average Accuracy', value: `${stats.avgAccuracy}%`, icon: Crosshair, color: 'text-emerald-400' },
-            { label: 'Best Score', value: stats.bestScore.toLocaleString(), icon: Award, color: 'text-red-400' },
-            { label: 'Best Reaction', value: stats.bestReactionMs ? `${stats.bestReactionMs} ms` : '—', icon: Zap, color: 'text-amber-400' },
-            { label: 'Most-Used Weapon', value: stats.mostUsedWeapon || '—', icon: Target, color: 'text-zinc-200' },
-            { label: 'Favorite Mode', value: stats.favoriteMode || '—', icon: Target, color: 'text-zinc-200' },
-            { label: 'Headshot Rate', value: `${stats.headshotPct}%`, icon: Crosshair, color: 'text-cyan-400' },
-          ].map((kpi) => {
-            const Icon = kpi.icon;
-            return (
-              <div key={kpi.label} className="esports-panel rounded-xl p-4">
-                <div className="flex items-center justify-between text-xs text-zinc-400">
-                  <span>{kpi.label}</span>
-                  <Icon className="h-4 w-4 text-zinc-500" />
-                </div>
-                <div className={`font-mono-num mt-2 text-xl sm:text-2xl font-bold truncate ${kpi.color}`}>
-                  {kpi.value}
-                </div>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+          <StatTile label="Sessions" value={stats.totalSessions} hint="All-time recorded runs" icon={Target} />
+          <StatTile
+            label="Practice time"
+            value={formatDuration(stats.totalPracticeSeconds)}
+            hint="Cumulative range time"
+            icon={Clock}
+          />
+          <StatTile
+            label="Avg accuracy"
+            value={`${stats.avgAccuracy}%`}
+            hint="Across every session"
+            icon={Crosshair}
+          />
+          <StatTile
+            label="Best score"
+            value={stats.bestScore.toLocaleString()}
+            hint="Personal record"
+            icon={Award}
+            emphasis
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          <div className="panel p-5 xl:col-span-8">
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <div>
+                <div className="eyebrow">Score progression</div>
+                <h2 className="mt-1 font-display text-lg font-medium text-ink">Session output</h2>
               </div>
-            );
-          })}
-        </div>
-
-        {/* Charts Row */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="esports-panel rounded-xl p-5">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="font-display text-lg font-bold text-white uppercase">Score Progression</h2>
-              <Link to="/statistics" className="text-xs text-red-400 hover:text-red-300 flex items-center gap-1">
-                Full Analytics <ArrowUpRight className="h-3.5 w-3.5" />
+              <Link to="/statistics" className="link-arrow">
+                Analytics <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>
             </div>
-            <SimpleLineChart data={stats.trendSeries} dataKey="score" color="#ff4655" title="score progression" />
+            <SimpleLineChart
+              data={stats.trendSeries}
+              dataKey="score"
+              color="#cdff3f"
+              title="score progression"
+            />
           </div>
 
-          <div className="esports-panel rounded-xl p-5">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="font-display text-lg font-bold text-white uppercase">Accuracy Trend (%)</h2>
-              <span className="text-xs text-zinc-500">Last 20 sessions</span>
+          <div className="panel flex flex-col p-5 xl:col-span-4">
+            <div className="flex items-center justify-between">
+              <div className="eyebrow">Performance signal</div>
+              <span className="mono text-[8.5px] uppercase tracking-[0.12em] text-faint">
+                {sessions.length > 0 ? `${sessions.length} runs` : 'Empty'}
+              </span>
             </div>
-            <SimpleLineChart data={stats.trendSeries} dataKey="accuracy" color="#34d399" unit="%" title="accuracy trend" />
+            <div className="mt-2 flex-1 divide-y divide-line">
+              {[
+                {
+                  label: 'Best reaction',
+                  value: stats.bestReactionMs ? `${stats.bestReactionMs} ms` : '—',
+                  icon: Zap,
+                },
+                {
+                  label: 'Headshot share',
+                  value: `${stats.headshotPct}%`,
+                  icon: Crosshair,
+                },
+                {
+                  label: 'Favourite drill',
+                  value: stats.favoriteMode || '—',
+                  icon: Target,
+                },
+                {
+                  label: 'Most-used weapon',
+                  value: stats.mostUsedWeapon || '—',
+                  icon: Award,
+                },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div key={item.label} className="flex items-center justify-between gap-3 py-3.5">
+                    <span className="flex items-center gap-2 text-[11.5px] text-muted">
+                      <Icon className="h-3.5 w-3.5 text-faint" strokeWidth={1.6} />
+                      {item.label}
+                    </span>
+                    <span className="mono text-[12px] font-medium text-ink">{item.value}</span>
+                  </div>
+                );
+              })}
+            </div>
+            <Link to="/statistics" className="link-arrow mt-3 border-t border-line pt-3.5">
+              Read full telemetry <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
         </div>
 
-        {/* Recent Training History */}
-        <div className="esports-panel rounded-xl p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-display text-lg font-bold text-white uppercase">Recent Training History</h2>
-            <Link to="/history" className="text-xs text-red-400 hover:text-red-300">
-              View All &amp; Compare →
+        <div className="panel p-5">
+          <div className="mb-3 flex items-start justify-between gap-3">
+            <div>
+              <div className="eyebrow">Accuracy</div>
+              <h2 className="mt-1 font-display text-lg font-medium text-ink">Consistency trend</h2>
+            </div>
+            <span className="mono text-[8.5px] uppercase tracking-[0.12em] text-faint">
+              Last {Math.min(stats.trendSeries.length, 20)} sessions
+            </span>
+          </div>
+          <SimpleLineChart
+            data={stats.trendSeries}
+            dataKey="accuracy"
+            color="#f1f2e9"
+            unit="%"
+            title="accuracy trend"
+          />
+        </div>
+
+        <div className="panel overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+            <div>
+              <div className="eyebrow">Training log</div>
+              <h2 className="mt-1 font-display text-lg font-medium text-ink">Recent sessions</h2>
+            </div>
+            <Link to="/history" className="link-arrow">
+              Full history <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
           {sessions.length === 0 ? (
-            <div className="rounded-lg border border-white/10 bg-black/30 p-8 text-center">
-              <p className="text-sm text-zinc-400">No training sessions recorded yet.</p>
-              <button
-                onClick={() => navigate('/training')}
-                className="mt-3 inline-flex items-center gap-2 rounded-lg bg-red-600 hover:bg-red-500 px-4 py-2 text-xs font-semibold text-white cursor-pointer"
-              >
-                Choose a Mode &amp; Start
-              </button>
-            </div>
+            <EmptyState
+              icon={Target}
+              title="No sessions recorded"
+              description="The range is calibrated and waiting. Run a drill to start building your baseline."
+              action={
+                <Button variant="accent" onClick={() => navigate('/training')}>
+                  Choose a drill <ChevronRight className="h-3.5 w-3.5" />
+                </Button>
+              }
+            />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="data-table">
                 <thead>
-                  <tr className="border-b border-white/10 text-zinc-500 uppercase">
-                    <th className="py-2.5 pr-4">Mode</th>
-                    <th className="py-2.5 pr-4">Weapon</th>
-                    <th className="py-2.5 pr-4">Difficulty</th>
-                    <th className="py-2.5 pr-4">Score</th>
-                    <th className="py-2.5 pr-4">Accuracy</th>
-                    <th className="py-2.5 pr-4">Avg Reaction</th>
-                    <th className="py-2.5">Action</th>
+                  <tr>
+                    <th>Drill</th>
+                    <th>Weapon</th>
+                    <th>Difficulty</th>
+                    <th>Score</th>
+                    <th>Accuracy</th>
+                    <th>Reaction</th>
+                    <th>Date</th>
+                    <th className="text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
-                  {sessions.slice(0, 6).map((s, idx) => (
-                    <tr key={s.sessionId || idx} className="hover:bg-white/[0.02]">
-                      <td className="py-3 pr-4 font-medium text-white">
-                        {TRAINING_MODES[s.modeId]?.name || s.modeId}
+                <tbody>
+                  {sessions.slice(0, 6).map((session, index) => (
+                    <tr key={session.sessionId || index}>
+                      <td>
+                        <span className="font-medium text-ink">
+                          {TRAINING_MODES[session.modeId]?.shortName || session.modeId}
+                        </span>
                       </td>
-                      <td className="py-3 pr-4 text-zinc-300">{getWeaponConfig(s.weaponId).name}</td>
-                      <td className="py-3 pr-4 capitalize text-zinc-400">{s.difficulty}</td>
-                      <td className="py-3 pr-4 font-mono-num font-bold text-red-400">
-                        {Number(s.score).toLocaleString()}
+                      <td>{getWeaponConfig(session.weaponId).name}</td>
+                      <td className="capitalize">{session.difficulty}</td>
+                      <td className="mono font-medium text-ink">{Number(session.score).toLocaleString()}</td>
+                      <td className="mono text-ok">{session.accuracy}%</td>
+                      <td className="mono">{session.avgReactionMs ? `${session.avgReactionMs} ms` : '—'}</td>
+                      <td className="mono text-[10.5px] text-faint">
+                        {session.createdAt
+                          ? new Date(session.createdAt).toLocaleDateString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                            })
+                          : '—'}
                       </td>
-                      <td className="py-3 pr-4 font-mono-num text-emerald-400">{s.accuracy}%</td>
-                      <td className="py-3 pr-4 font-mono-num text-zinc-300">
-                        {s.avgReactionMs ? `${s.avgReactionMs} ms` : '—'}
-                      </td>
-                      <td className="py-3">
+                      <td className="text-right">
                         <button
                           onClick={() =>
-                            navigate(`/arena?mode=${s.modeId}&weapon=${s.weaponId}&difficulty=${s.difficulty}`)
+                            navigate(
+                              `/arena?mode=${session.modeId}&weapon=${session.weaponId}&difficulty=${session.difficulty}`
+                            )
                           }
-                          className="text-red-400 hover:text-red-300 font-medium cursor-pointer"
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-muted transition-colors hover:text-accent"
                         >
-                          Replay
+                          Replay <Play className="h-2.5 w-2.5 fill-current" />
                         </button>
                       </td>
                     </tr>

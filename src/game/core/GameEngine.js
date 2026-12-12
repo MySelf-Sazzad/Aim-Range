@@ -587,7 +587,6 @@ export class GameEngine {
 
   startTraining() {
     AudioManager.init();
-    this.input.requestLock();
     if (this.phase === 'idle' || this.phase === 'finished') {
       this.configureSession({
         modeId: this.modeId,
@@ -595,19 +594,33 @@ export class GameEngine {
         customSettings: this.modeSettings,
         weaponId: this.weaponManager.currentWeaponId,
       });
-    } else if (this.phase === 'paused') {
-      this.phase = this.pausedFromPhase === 'countdown' ? 'countdown' : 'playing';
-      this._emitHudSnapshot(true);
     }
+    this._requestLockAndResume();
   }
 
   resumeTraining() {
     AudioManager.init();
-    this.input.requestLock();
-    if (this.phase === 'paused') {
-      this.phase = this.pausedFromPhase === 'countdown' ? 'countdown' : 'playing';
-      this._emitHudSnapshot(true);
+    this._requestLockAndResume();
+  }
+
+  /**
+   * Request pointer lock and only leave the paused state once the browser
+   * confirms lock (via _handleLockChange). Previously the phase flipped to
+   * "playing" immediately, so a blocked lock request (Chrome throttles
+   * re-locking right after Esc) started a blind, unaimable run.
+   */
+  _requestLockAndResume() {
+    if (this.input.isLocked) {
+      this._resumeFromPaused();
+      return;
     }
+    this.input.requestLock();
+  }
+
+  _resumeFromPaused() {
+    if (this.phase !== 'paused') return;
+    this.phase = this.pausedFromPhase === 'countdown' ? 'countdown' : 'playing';
+    this._emitHudSnapshot(true);
   }
 
   restartTraining() {
@@ -629,8 +642,7 @@ export class GameEngine {
       this.callbacks.onCrosshairSpread?.(this.weaponManager, 0);
       this._emitHudSnapshot(true);
     } else if (locked && this.phase === 'paused') {
-      this.phase = this.pausedFromPhase === 'countdown' ? 'countdown' : 'playing';
-      this._emitHudSnapshot(true);
+      this._resumeFromPaused();
     }
   }
 
@@ -815,6 +827,9 @@ export class GameEngine {
     if (this.renderer.domElement && this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);
     }
+    // Release all GPU resources held by this renderer. Without the forced
+    // context loss, every range visit leaks the WebGL context and its buffers.
     this.renderer.dispose();
+    this.renderer.forceContextLoss?.();
   }
 }

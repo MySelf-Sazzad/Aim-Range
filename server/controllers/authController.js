@@ -115,7 +115,8 @@ export async function getMe(req, res) {
 
 export async function updateProfile(req, res) {
   try {
-    const { username, avatarUrl } = req.body || {};
+    const body = req.body || {};
+    const { username, avatarUrl } = body;
     const cleanUser = String(username || '').trim();
     if (cleanUser && (cleanUser.length < 3 || cleanUser.length > 24 || !/^[a-zA-Z0-9_.-]+$/.test(cleanUser))) {
       return res.status(400).json({ error: 'Invalid username format' });
@@ -131,10 +132,23 @@ export async function updateProfile(req, res) {
       }
     }
 
-    await execute(
-      'UPDATE users SET username = COALESCE(NULLIF(?, ""), username), avatar_url = ? WHERE id = ?',
-      [cleanUser, avatarUrl ?? null, req.user.id]
-    );
+    const updates = [];
+    const params = [];
+    if (cleanUser) {
+      updates.push('username = ?');
+      params.push(cleanUser);
+    }
+    // Only touch the avatar when the client explicitly sends the field, so a
+    // username-only update never clears an existing avatar.
+    if (Object.prototype.hasOwnProperty.call(body, 'avatarUrl')) {
+      const cleanAvatar =
+        typeof avatarUrl === 'string' && avatarUrl.trim() ? avatarUrl.trim().slice(0, 500) : null;
+      updates.push('avatar_url = ?');
+      params.push(cleanAvatar);
+    }
+    if (updates.length > 0) {
+      await execute(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`, [...params, req.user.id]);
+    }
 
     const updated = await queryOne(
       'SELECT id, username, email, avatar_url, created_at FROM users WHERE id = ?',

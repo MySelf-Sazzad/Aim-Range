@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Play,
@@ -20,6 +20,11 @@ import { CrosshairRenderer } from '../../components/Crosshair/CrosshairRenderer.
 import { ResultsModal } from '../../components/ScoreBoard/ResultsModal.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { pingVisitorActivity } from '../../services/analytics.js';
+import { Badge, Button, RangeControl, Segmented } from '../../components/ui/index.jsx';
+
+function HudLabel({ children }) {
+  return <span className="mono text-[8px] uppercase tracking-[0.16em] text-faint">{children}</span>;
+}
 
 export function TrainingArenaPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -102,15 +107,12 @@ export function TrainingArenaPage() {
     }
   }, [hud.phase]);
 
-  // Previous stats for comparison
-  const { personalBest, previousAttempt } = useMemo(() => {
-    const modeSessions = sessions.filter((s) => s.modeId === hud.modeId);
-    const best = modeSessions.reduce((max, s) => Math.max(max, Number(s.score || 0)), 0);
-    return {
-      personalBest: best,
-      previousAttempt: modeSessions[0] || null,
-    };
-  }, [sessions, hud.modeId]);
+  // Previous stats for comparison. Captured from the pre-completion snapshot
+  // when a run ends, because the live `sessions` list already contains it.
+  const sessionsRef = useRef(sessions);
+  useEffect(() => {
+    sessionsRef.current = sessions;
+  }, [sessions]);
 
   // Mount Three.js GameEngine once
   useEffect(() => {
@@ -130,7 +132,16 @@ export function TrainingArenaPage() {
         crosshairRef.current.setKickOffset?.(kick?.xPx || 0, kick?.yPx || 0);
       },
       onTrainingComplete: async (summary) => {
-        setCompletedResult(summary);
+        const priorModeSessions = sessionsRef.current.filter((s) => s.modeId === summary.modeId);
+        const priorBest = priorModeSessions.reduce(
+          (max, s) => Math.max(max, Number(s.score || 0)),
+          0
+        );
+        setCompletedResult({
+          ...summary,
+          priorBest,
+          priorAttempt: priorModeSessions[0] || null,
+        });
         pingVisitorActivity({
           page: '/arena',
           isPlaying: false,
@@ -209,15 +220,40 @@ export function TrainingArenaPage() {
     );
   }, [gameplay.targetDistanceMode, gameplay.targetDistanceMeters]);
 
+  // Report arena presence, and count a drill only when the countdown hands
+  // off to live play (resuming from a pause must not create a new drill).
+  const previousPhaseRef = useRef(hud.phase);
   useEffect(() => {
-    pingVisitorActivity({
-      page: '/arena',
-      isPlaying: hud.phase === 'playing' || hud.phase === 'countdown',
-      modeId: hud.modeId,
-      weaponId: hud.weaponId,
-      eventType: 'heartbeat',
-    });
-  }, [hud.modeId, hud.weaponId, hud.phase]);
+    const previousPhase = previousPhaseRef.current;
+    previousPhaseRef.current = hud.phase;
+
+    if (hud.phase === 'playing' && previousPhase === 'countdown') {
+      pingVisitorActivity({
+        page: '/arena',
+        isPlaying: true,
+        modeId: hud.modeId,
+        weaponId: hud.weaponId,
+        eventType: 'play_start',
+      });
+    }
+
+    const sendHeartbeat = () => {
+      pingVisitorActivity({
+        page: '/arena',
+        isPlaying: hud.phase === 'playing',
+        modeId: hud.modeId,
+        weaponId: hud.weaponId,
+        eventType: 'heartbeat',
+      });
+    };
+
+    sendHeartbeat();
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') sendHeartbeat();
+    }, 30_000);
+
+    return () => clearInterval(timer);
+  }, [hud.phase, hud.modeId, hud.weaponId]);
 
   const handleResumeOrStart = () => {
     setCompletedResult(null);
@@ -250,8 +286,10 @@ export function TrainingArenaPage() {
   const edpi = calculateEDPI(sensitivity.dpi, sensitivity.sensitivity);
   const cm360 = calculateCmPer360(sensitivity.dpi, sensitivity.sensitivity);
 
+  const phaseLabel = hud.phase === 'paused' ? 'Paused' : hud.phase === 'playing' ? 'Live' : hud.phase === 'finished' ? 'Complete' : 'Ready';
+
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[#090b0f] select-none">
+    <div className="relative h-screen w-screen select-none overflow-hidden bg-[#0a0b09] text-ink">
       {/* Three.js Canvas Mount */}
       <div
         ref={containerRef}
@@ -265,87 +303,84 @@ export function TrainingArenaPage() {
 
       {/* Center Crosshair */}
       {!completedResult && (
-        <div className="pointer-events-none fixed inset-0 flex items-center justify-center z-20">
+        <div className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center">
           <CrosshairRenderer ref={crosshairRef} config={activeCrosshair} />
         </div>
       )}
 
       {/* Top Gameplay HUD */}
-      <div className="pointer-events-none fixed top-0 inset-x-0 z-20 p-4 flex items-start justify-between">
-        {/* Top-Left: Mode & FPS */}
-        <div className="flex flex-col gap-1.5">
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-3 p-4">
+        <div className="flex flex-col gap-2">
           {!minimalHud && (
-            <div className="rounded-lg border border-white/10 bg-black/60 backdrop-blur-md px-3.5 py-2">
-              <div className="text-[10px] uppercase tracking-widest text-red-400 font-semibold">
-                {hud.difficulty} Mode
+            <div className="rounded-lg border border-white/10 bg-black/55 px-3.5 py-2.5 backdrop-blur-md">
+              <div className="flex items-center gap-2">
+                <span className="h-1 w-1 rounded-full bg-accent animate-pulse-soft" />
+                <HudLabel>{phaseLabel} drill</HudLabel>
               </div>
-              <div className="font-display text-lg font-bold text-white leading-tight">
+              <div className="mt-1 font-display text-[15px] font-medium leading-tight text-white">
                 {hud.modeName}
+              </div>
+              <div className="mono mt-1 text-[8px] uppercase tracking-[0.14em] text-white/40">
+                {hud.difficulty} · {hud.modeId}
               </div>
             </div>
           )}
           {graphics.showFps && (
-            <div className="inline-flex w-fit items-center gap-1.5 rounded border border-white/10 bg-black/60 px-2.5 py-1 text-xs font-mono-num text-emerald-400">
-              <span>{fps} FPS</span>
-              <span className="text-zinc-600">|</span>
-              <span className="text-zinc-400 uppercase">{graphics.quality}</span>
+            <div className="mono inline-flex w-fit items-center gap-2 rounded border border-white/10 bg-black/55 px-2.5 py-1 text-[9px] tracking-[0.08em] text-white/50 backdrop-blur-md">
+              <span className="text-accent">{fps}</span> FPS
+              <span className="h-2.5 w-px bg-white/15" />
+              <span className="uppercase">{graphics.quality}</span>
             </div>
           )}
         </div>
 
-        {/* Top-Center: Timer & Score */}
-        <div className="flex items-center gap-3 rounded-xl border border-white/15 bg-black/65 backdrop-blur-md px-5 py-2.5 shadow-xl">
-          <div className="text-center px-2">
-            <div className="text-[10px] uppercase tracking-wider text-zinc-400">Score</div>
-            <div className="font-mono-num text-2xl font-bold text-red-400">
+        <div className="flex items-stretch divide-x divide-white/10 rounded-lg border border-white/12 bg-black/60 backdrop-blur-md">
+          <div className="px-4 py-2 text-center">
+            <HudLabel>Score</HudLabel>
+            <div className="mono mt-0.5 text-[22px] font-medium leading-none text-accent">
               {hud.score.toLocaleString()}
             </div>
           </div>
-          <div className="h-8 w-px bg-white/10" />
-          <div className="text-center px-3">
-            <div className="text-[10px] uppercase tracking-wider text-zinc-400">Time</div>
-            <div className="font-mono-num text-2xl font-bold text-white">
-              {hud.timeRemaining}s
+          <div className="px-4 py-2 text-center">
+            <HudLabel>Time</HudLabel>
+            <div className="mono mt-0.5 text-[22px] font-medium leading-none text-white">
+              {hud.timeRemaining}
+              <span className="text-[10px] text-white/35">s</span>
             </div>
           </div>
           {!minimalHud && (
-            <>
-              <div className="h-8 w-px bg-white/10" />
-              <div className="text-center px-2">
-                <div className="text-[10px] uppercase tracking-wider text-zinc-400">Accuracy</div>
-                <div className="font-mono-num text-xl font-bold text-emerald-400">
-                  {hud.accuracy}%
-                </div>
+            <div className="px-4 py-2 text-center">
+              <HudLabel>Accuracy</HudLabel>
+              <div className="mono mt-0.5 text-[22px] font-medium leading-none text-white">
+                {hud.accuracy}
+                <span className="text-[10px] text-white/35">%</span>
               </div>
-            </>
+            </div>
           )}
         </div>
 
-        {/* Top-Right: Telemetry & HUD Toggle */}
         <div className="flex flex-col items-end gap-2">
           {!minimalHud && (
-            <div className="rounded-lg border border-white/10 bg-black/60 backdrop-blur-md px-3.5 py-2 text-xs font-mono-num text-zinc-300 flex items-center gap-4">
-              <div>
-                <span className="text-zinc-500">HITS </span>
-                <span className="text-white font-semibold">{hud.totalHits}</span>
-              </div>
-              <div>
-                <span className="text-zinc-500">MISS </span>
-                <span className="text-zinc-300 font-semibold">{hud.totalMisses}</span>
-              </div>
-              <div>
-                <span className="text-zinc-500">HS </span>
-                <span className="text-cyan-400 font-semibold">{hud.headshots}</span>
-              </div>
+            <div className="flex items-center gap-4 rounded-lg border border-white/10 bg-black/55 px-3.5 py-2 backdrop-blur-md">
+              {[
+                { label: 'Hits', value: hud.totalHits, tone: 'text-white' },
+                { label: 'Miss', value: hud.totalMisses, tone: 'text-white/45' },
+                { label: 'HS', value: hud.headshots, tone: 'text-accent' },
+              ].map((stat) => (
+                <div key={stat.label} className="text-center">
+                  <HudLabel>{stat.label}</HudLabel>
+                  <div className={`mono mt-0.5 text-[13px] font-medium ${stat.tone}`}>{stat.value}</div>
+                </div>
+              ))}
             </div>
           )}
           <button
             type="button"
             onClick={() => setMinimalHud((v) => !v)}
-            className="pointer-events-auto inline-flex items-center gap-1.5 rounded border border-white/15 bg-black/60 px-2.5 py-1 text-[11px] text-zinc-300 hover:text-white cursor-pointer"
+            className="pointer-events-auto inline-flex items-center gap-1.5 rounded border border-white/12 bg-black/55 px-2.5 py-1 text-[9px] uppercase tracking-[0.12em] text-white/45 backdrop-blur-md transition-colors hover:text-white"
           >
-            {minimalHud ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-            {minimalHud ? 'Show HUD (H)' : 'Minimal HUD (H)'}
+            {minimalHud ? <Eye className="h-3 w-3" strokeWidth={1.7} /> : <EyeOff className="h-3 w-3" strokeWidth={1.7} />}
+            HUD
           </button>
         </div>
       </div>
@@ -353,61 +388,70 @@ export function TrainingArenaPage() {
       {/* Countdown Overlay */}
       {isLocked && hud.phase === 'countdown' && (
         <div className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center">
-          <div className="rounded-2xl border border-red-500/40 bg-black/60 px-10 py-6 text-center backdrop-blur-sm">
-            <div className="text-xs uppercase tracking-[0.3em] text-red-400">Prepare Aim</div>
-            <div className="font-display text-7xl font-bold text-white mt-1">
-              {hud.countdown > 0 ? hud.countdown : 'GO!'}
+          <div className="text-center">
+            <div className="mono text-[9px] uppercase tracking-[0.32em] text-accent">Prepare</div>
+            <div className="mono mt-2 text-[96px] font-medium leading-none tracking-[-0.06em] text-white drop-shadow-[0_0_30px_rgba(0,0,0,0.8)]">
+              {hud.countdown > 0 ? hud.countdown : 'GO'}
+            </div>
+            <div className="mono mt-3 text-[9px] uppercase tracking-[0.2em] text-white/35">
+              Click to fire · lock is active
             </div>
           </div>
         </div>
       )}
 
       {/* Bottom HUD: Weapon & Ammo */}
-      <div className="pointer-events-none fixed bottom-0 inset-x-0 z-20 p-5 flex items-end justify-between">
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-end justify-between gap-3 p-4">
         {!minimalHud ? (
-          <div className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/55 backdrop-blur-md p-1.5">
-            {WEAPON_LIST.map((w, idx) => (
-              <div
-                key={w.id}
-                className={`rounded px-2.5 py-1 text-xs font-medium ${
-                  hud.weaponId === w.id
-                    ? 'bg-red-600/30 text-white border border-red-500/50'
-                    : 'text-zinc-400'
-                }`}
-              >
-                <span className="text-zinc-500 mr-1">[{idx + 1}]</span>
-                {w.name}
-              </div>
-            ))}
+          <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-black/55 p-1.5 backdrop-blur-md">
+            {WEAPON_LIST.map((w, idx) => {
+              const active = hud.weaponId === w.id;
+              return (
+                <div
+                  key={w.id}
+                  className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[10.5px] font-medium transition-colors ${
+                    active
+                      ? 'bg-white/[0.09] text-white'
+                      : 'text-white/35'
+                  }`}
+                >
+                  <span className="mono text-[8px] text-white/25">{idx + 1}</span>
+                  {w.name}
+                  {active && <span className="h-1 w-1 rounded-full bg-accent" />}
+                </div>
+              );
+            })}
           </div>
         ) : (
           <div />
         )}
 
-        <div className="rounded-xl border border-white/15 bg-black/65 backdrop-blur-md px-5 py-3 text-right min-w-[170px]">
-          <div className="flex items-center justify-between gap-4 text-xs text-zinc-400">
-            <span className="uppercase tracking-wider">{hud.weaponName}</span>
-            <span>{hud.firingMode}</span>
+        <div className="min-w-[180px] rounded-lg border border-white/12 bg-black/60 px-4 py-2.5 text-right backdrop-blur-md">
+          <div className="flex items-center justify-between gap-4">
+            <HudLabel>{hud.weaponName}</HudLabel>
+            <span className="mono text-[8px] uppercase tracking-[0.14em] text-white/30">{hud.firingMode}</span>
           </div>
           {hud.isReloading ? (
             <div className="mt-2">
-              <div className="text-xs font-semibold uppercase tracking-wider text-amber-400 mb-1">
-                Reloading...
+              <div className="mono flex items-center justify-between text-[8.5px] uppercase tracking-[0.1em] text-warn">
+                <span>Reloading</span>
+                <span>{Math.round(hud.reloadProgress * 100)}%</span>
               </div>
-              <div className="h-1.5 w-full rounded-full bg-zinc-800 overflow-hidden">
+              <div className="mt-1 h-[2px] w-full overflow-hidden rounded-full bg-white/10">
                 <div
-                  className="h-full bg-amber-400 transition-all duration-75"
+                  className="h-full bg-warn transition-all duration-75"
                   style={{ width: `${Math.round(hud.reloadProgress * 100)}%` }}
                 />
               </div>
             </div>
           ) : hud.requireReload === false ? (
-            <div className="font-mono-num mt-0.5 text-3xl font-bold text-emerald-400">
-              ∞ <span className="text-xs font-sans font-medium text-zinc-400">Unlimited</span>
+            <div className="mono mt-0.5 text-[24px] font-medium leading-none text-accent">
+              ∞ <span className="text-[9px] uppercase tracking-[0.1em] text-white/35">Unlimited</span>
             </div>
           ) : (
-            <div className="font-mono-num mt-0.5 text-3xl font-bold text-white">
-              {hud.ammo} <span className="text-base text-zinc-500">/ {hud.magazineSize}</span>
+            <div className="mono mt-0.5 text-[26px] font-medium leading-none text-white">
+              {hud.ammo}
+              <span className="text-[12px] text-white/30"> / {hud.magazineSize}</span>
             </div>
           )}
         </div>
@@ -415,334 +459,341 @@ export function TrainingArenaPage() {
 
       {/* Pause / Start / Quick Settings Overlay when Pointer is Unlocked */}
       {!isLocked && !completedResult && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <div className="w-full max-w-4xl esports-panel rounded-2xl border border-white/15 p-6 sm:p-8 shadow-2xl grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="fixed inset-0 z-30 flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-md">
+          <div className="panel my-auto grid w-full max-w-5xl grid-cols-1 overflow-hidden lg:grid-cols-12">
             {/* Left Column: Session Controls */}
-            <div className="lg:col-span-5 flex flex-col justify-between space-y-5">
+            <div className="flex flex-col justify-between gap-6 border-b border-line p-6 lg:col-span-5 lg:border-b-0 lg:border-r">
               <div>
-                <span className="rounded bg-red-600/20 border border-red-500/40 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-red-400">
-                  {hud.phase === 'paused' ? 'Range Paused' : 'Ready to Engage'}
-                </span>
-                <h2 className="font-display mt-2 text-3xl font-bold text-white uppercase">
+                <div className="flex items-center gap-2">
+                  <Badge tone={hud.phase === 'paused' ? 'warn' : 'accent'}>
+                    {hud.phase === 'paused' ? 'Paused' : 'Standby'}
+                  </Badge>
+                  <span className="mono text-[8.5px] uppercase tracking-[0.12em] text-faint">
+                    {hud.difficulty} · {hud.timeRemaining}s
+                  </span>
+                </div>
+
+                <h2 className="mt-4 font-display text-[30px] font-medium leading-[1.02] tracking-[-0.035em] text-ink">
                   {hud.modeName}
                 </h2>
-                <p className="mt-1 text-xs text-zinc-400">
-                  Click Resume to lock cursor and enter 3D first-person aiming. Press <kbd className="rounded bg-zinc-800 px-1.5 py-0.5 text-zinc-200">ESC</kbd> anytime to pause.
+                <p className="mt-2 text-[11.5px] leading-relaxed text-muted">
+                  {hud.phase === 'paused'
+                    ? 'Pointer lock released. Resume to re-enter the range — your run timer is held.'
+                    : 'Lock the pointer to enter first-person aiming. Press Esc at any time to pause.'}
                 </p>
 
-                <div className="mt-4 space-y-2.5">
-                  <button
-                    onClick={handleResumeOrStart}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 hover:bg-red-500 py-3 text-sm font-semibold text-white shadow-lg shadow-red-600/25 cursor-pointer"
-                  >
+                <div className="mt-6 space-y-2">
+                  <Button variant="accent" size="lg" onClick={handleResumeOrStart} className="w-full">
                     <Play className="h-4 w-4 fill-current" />
-                    {hud.phase === 'paused' ? 'Resume Training' : 'Lock Mouse & Start'}
-                  </button>
-                  <button
-                    onClick={handleRestart}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 py-2.5 text-sm font-medium text-zinc-200 cursor-pointer"
-                  >
-                    <RotateCcw className="h-4 w-4" />
-                    Restart Session
-                  </button>
-                  <button
-                    onClick={() => navigate('/training')}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-black/40 hover:bg-white/5 py-2.5 text-sm font-medium text-zinc-400 hover:text-white cursor-pointer"
-                  >
-                    <LogOut className="h-4 w-4" />
-                    Exit Range
-                  </button>
+                    {hud.phase === 'paused' ? 'Resume session' : 'Lock mouse & start'}
+                  </Button>
+                  <Button variant="outline" size="lg" onClick={handleRestart} className="w-full">
+                    <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.8} />
+                    Restart session
+                  </Button>
+                  <Button variant="ghost" size="lg" onClick={() => navigate('/training')} className="w-full">
+                    <LogOut className="h-3.5 w-3.5" strokeWidth={1.7} />
+                    Exit range
+                  </Button>
+                </div>
+
+                <div className="mono mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-4 text-[8px] uppercase tracking-[0.1em] text-faint">
+                  <span>Click · fire</span>
+                  <span>R · reload</span>
+                  <span>H · HUD</span>
+                  <span>Esc · pause</span>
                 </div>
               </div>
 
-              {/* Quick Weapon & Mode Switcher */}
-              <div className="border-t border-white/10 pt-4 space-y-3">
-                <div>
-                  <div className="text-[11px] uppercase tracking-wider text-zinc-400 mb-1.5">Equip Weapon</div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {WEAPON_LIST.map((w) => (
+              <div>
+                <div className="eyebrow mb-2">Equip weapon</div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {WEAPON_LIST.map((w) => {
+                    const active = hud.weaponId === w.id;
+                    return (
                       <button
                         key={w.id}
                         onClick={() => handleSelectWeaponQuick(w.id)}
-                        className={`rounded-md px-2.5 py-1.5 text-xs font-medium border text-left cursor-pointer ${
-                          hud.weaponId === w.id
-                            ? 'border-red-500/60 bg-red-500/15 text-white'
-                            : 'border-white/10 bg-black/30 text-zinc-400 hover:text-white'
+                        className={`rounded-md border px-2.5 py-2 text-left text-[11px] font-medium transition-colors ${
+                          active
+                            ? 'border-accent/45 bg-accent/[0.06] text-ink'
+                            : 'border-line bg-black/15 text-faint hover:border-line-strong hover:text-ink'
                         }`}
                       >
                         {w.name}
+                        <span className="mono mt-0.5 block text-[8px] uppercase tracking-[0.08em] text-faint">
+                          {w.firingModeLabel}
+                        </span>
                       </button>
-                    ))}
-                  </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>
 
             {/* Right Column: Live In-Range Settings */}
-            <div className="lg:col-span-7 border-t lg:border-t-0 lg:border-l border-white/10 pt-5 lg:pt-0 lg:pl-6 space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="font-display text-lg font-bold text-white uppercase flex items-center gap-2">
-                  <Sliders className="h-4 w-4 text-red-400" />
-                  Live Range Settings
-                </h3>
-                <select
-                  value={hud.modeId}
-                  onChange={(e) => handleSwitchModeQuick(e.target.value)}
-                  className="rounded-md border border-white/15 bg-black/60 px-2.5 py-1 text-xs text-zinc-200 focus:outline-none"
-                >
-                  {TRAINING_MODE_LIST.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Sensitivity quick tuning */}
-              <div className="rounded-lg border border-white/10 bg-black/35 p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-zinc-300 font-medium">In-Game Sensitivity</span>
-                  <span className="font-mono-num text-red-400 font-semibold">
-                    {sensitivity.sensitivity} ({edpi} eDPI • {cm360} cm/360)
-                  </span>
+            <div className="max-h-[75vh] overflow-y-auto lg:col-span-7">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-4">
+                <div className="flex items-center gap-2">
+                  <Sliders className="h-3.5 w-3.5 text-muted" strokeWidth={1.7} />
+                  <h3 className="font-display text-base font-medium text-ink">Range settings</h3>
                 </div>
-                <input
-                  type="range"
-                  min="0.05"
-                  max="2.5"
-                  step="0.01"
-                  value={sensitivity.sensitivity}
-                  onChange={(e) => updateSensitivity({ sensitivity: Number(e.target.value) })}
-                  className="w-full accent-red-500"
-                />
-              </div>
-
-              {/* Crosshair Profile quick pick + Movement / Firing Error toggles */}
-              <div className="rounded-lg border border-white/10 bg-black/35 p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-xs text-zinc-300">
-                    <CrosshairIcon className="h-4 w-4 text-cyan-400" />
-                    <span>Active Crosshair</span>
-                  </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="eyebrow text-[8px]">Drill</span>
                   <select
-                    value={activeCrosshair.id}
-                    onChange={(e) => selectCrosshairProfile(e.target.value)}
-                    className="rounded-md border border-white/15 bg-black/70 px-3 py-1.5 text-xs text-white"
+                    value={hud.modeId}
+                    onChange={(e) => handleSwitchModeQuick(e.target.value)}
+                    className="field !w-auto !py-1.5 !text-[10.5px]"
                   >
-                    {crosshairProfiles.map((cp) => (
-                      <option key={cp.id} value={cp.id}>
-                        {cp.name}
+                    {TRAINING_MODE_LIST.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
                       </option>
                     ))}
                   </select>
                 </div>
-                <div className="grid grid-cols-2 gap-2 pt-1 border-t border-white/5">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      saveCrosshairProfile(
-                        { ...activeCrosshair, movementError: !activeCrosshair.movementError },
-                        true
-                      )
-                    }
-                    className={`flex items-center justify-between rounded px-2.5 py-1.5 text-xs border cursor-pointer ${
-                      activeCrosshair.movementError
-                        ? 'border-red-500 bg-red-500/20 text-white'
-                        : 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300'
-                    }`}
-                  >
-                    <span>Movement Error</span>
-                    <span className="font-bold">{activeCrosshair.movementError ? 'ON' : 'OFF'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      saveCrosshairProfile(
-                        { ...activeCrosshair, firingError: !activeCrosshair.firingError },
-                        true
-                      )
-                    }
-                    className={`flex items-center justify-between rounded px-2.5 py-1.5 text-xs border cursor-pointer ${
-                      activeCrosshair.firingError
-                        ? 'border-red-500 bg-red-500/20 text-white'
-                        : 'border-white/10 bg-black/30 text-zinc-400'
-                    }`}
-                  >
-                    <span>Firing Error</span>
-                    <span className="font-bold">{activeCrosshair.firingError ? 'ON' : 'OFF'}</span>
-                  </button>
-                </div>
               </div>
 
-              {/* Bot/Target Outline Color & Arena Theme */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="rounded-lg border border-white/10 bg-black/35 p-3.5">
-                  <div className="text-xs text-zinc-300 mb-2">Bot &amp; Target Outline Color</div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {Object.values(ENEMY_OUTLINE_COLORS).map((c) => {
-                      const selected = (gameplay.enemyOutlineColor || 'red') === c.id;
-                      return (
-                        <button
-                          key={c.id}
-                          onClick={() => updateGameplay({ enemyOutlineColor: c.id })}
-                          className={`inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs border cursor-pointer ${
-                            selected
-                              ? 'border-white bg-white/15 text-white font-semibold'
-                              : 'border-white/10 bg-black/30 text-zinc-400'
-                          }`}
-                        >
-                          <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: c.hex }} />
-                          <span>{c.name}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="rounded-lg border border-white/10 bg-black/35 p-3.5">
-                  <div className="text-xs text-zinc-300 mb-2">3D Arena Theme</div>
-                  <div className="space-y-1.5">
-                    {Object.values(ARENA_THEMES).map((t) => {
-                      const selected = (gameplay.arenaTheme || 'aimlab-studio') === t.id;
-                      return (
-                        <button
-                          key={t.id}
-                          onClick={() => updateGameplay({ arenaTheme: t.id })}
-                          className={`w-full rounded px-2.5 py-1 text-left text-xs border cursor-pointer ${
-                            selected
-                              ? 'border-red-500 bg-red-500/20 text-white font-semibold'
-                              : 'border-white/10 bg-black/30 text-zinc-400'
-                          }`}
-                        >
-                          {t.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              {/* Graphics Quality & Volume */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="rounded-lg border border-white/10 bg-black/35 p-3.5">
-                  <div className="flex items-center gap-2 text-xs text-zinc-300 mb-2">
-                    <Monitor className="h-4 w-4 text-zinc-400" />
-                    <span>Graphics Quality</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {Object.values(GRAPHICS_PRESETS).map((gp) => (
-                      <button
-                        key={gp.id}
-                        onClick={() => updateGraphics({ quality: gp.id })}
-                        className={`rounded px-2 py-1 text-xs capitalize border cursor-pointer ${
-                          graphics.quality === gp.id
-                            ? 'border-red-500 bg-red-500/20 text-white'
-                            : 'border-white/10 bg-black/30 text-zinc-400'
-                        }`}
-                      >
-                        {gp.id}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="rounded-lg border border-white/10 bg-black/35 p-3.5 space-y-2">
-                  <div className="flex items-center justify-between text-xs text-zinc-300">
-                    <span className="flex items-center gap-1.5">
-                      <Volume2 className="h-4 w-4 text-zinc-400" />
-                      Master Volume
-                    </span>
-                    <span className="font-mono-num text-zinc-400">
-                      {Math.round(audio.masterVolume * 100)}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min="0"
-                    max="1"
-                    step="0.05"
-                    value={audio.masterVolume}
-                    onChange={(e) => updateAudio({ masterVolume: Number(e.target.value) })}
-                    className="w-full accent-red-500"
+              <div className="space-y-5 p-6">
+                {/* Sensitivity quick tuning */}
+                <div className="panel-inset p-4">
+                  <RangeControl
+                    label="In-game sensitivity"
+                    value={sensitivity.sensitivity}
+                    valueLabel={`${sensitivity.sensitivity} · ${edpi} eDPI · ${cm360} cm`}
+                    min={0.05}
+                    max={2.5}
+                    step={0.01}
+                    onChange={(value) => updateSensitivity({ sensitivity: value })}
                   />
-                  <label className="flex items-center gap-2 text-xs text-zinc-400 pt-1 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={graphics.showFps}
-                      onChange={(e) => updateGraphics({ showFps: e.target.checked })}
-                      className="accent-red-500"
-                    />
-                    Show FPS Counter
-                  </label>
-                </div>
-              </div>
-
-              {/* Reload Toggle (Unlimited Fire) & Target Distance */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="rounded-lg border border-white/10 bg-black/35 p-3.5 flex items-center justify-between gap-2">
-                  <div>
-                    <div className="text-xs font-semibold text-zinc-200">Weapon Reload</div>
-                    <div className="text-[11px] text-zinc-400">
-                      {(gameplay.requireReload ?? true) ? 'Magazine + Reload ON' : 'OFF: Unlimited Fire'}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => updateGameplay({ requireReload: !(gameplay.requireReload ?? true) })}
-                    className={`rounded-md px-3 py-1.5 text-xs font-bold border cursor-pointer ${
-                      (gameplay.requireReload ?? true)
-                        ? 'border-red-500 bg-red-500/20 text-white'
-                        : 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
-                    }`}
-                  >
-                    {(gameplay.requireReload ?? true) ? 'ON' : 'OFF (∞)'}
-                  </button>
                 </div>
 
-                <div className="rounded-lg border border-white/10 bg-black/35 p-3.5 space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-zinc-200 font-semibold">Target Distance</span>
-                    <div className="flex gap-1">
-                      <button
-                        type="button"
-                        onClick={() => updateGameplay({ targetDistanceMode: 'dynamic' })}
-                        className={`rounded px-2 py-0.5 text-[11px] border cursor-pointer ${
-                          (gameplay.targetDistanceMode || 'dynamic') === 'dynamic'
-                            ? 'border-red-500 bg-red-500/20 text-white'
-                            : 'border-white/10 text-zinc-400'
-                        }`}
-                      >
-                        Mixed
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => updateGameplay({ targetDistanceMode: 'fixed' })}
-                        className={`rounded px-2 py-0.5 text-[11px] border cursor-pointer ${
-                          gameplay.targetDistanceMode === 'fixed'
-                            ? 'border-red-500 bg-red-500/20 text-white'
-                            : 'border-white/10 text-zinc-400'
-                        }`}
-                      >
-                        {gameplay.targetDistanceMeters || 18}m
-                      </button>
+                {/* Crosshair Profile quick pick + Movement / Firing Error toggles */}
+                <div className="panel-inset p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <CrosshairIcon className="h-3.5 w-3.5 text-faint" strokeWidth={1.7} />
+                      <span className="text-[11px] text-muted">Active crosshair</span>
                     </div>
+                    <select
+                      value={activeCrosshair.id}
+                      onChange={(e) => selectCrosshairProfile(e.target.value)}
+                      className="field !w-auto !py-1.5 !text-[10.5px]"
+                    >
+                      {crosshairProfiles.map((cp) => (
+                        <option key={cp.id} value={cp.id}>
+                          {cp.name}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                  {gameplay.targetDistanceMode === 'fixed' && (
-                    <input
-                      type="range"
-                      min="5"
-                      max="50"
-                      step="1"
-                      value={gameplay.targetDistanceMeters || 18}
-                      onChange={(e) =>
-                        updateGameplay({
-                          targetDistanceMode: 'fixed',
-                          targetDistanceMeters: Number(e.target.value),
-                        })
+                  <div className="mt-3 grid grid-cols-2 gap-1.5 border-t border-line pt-3">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        saveCrosshairProfile(
+                          { ...activeCrosshair, movementError: !activeCrosshair.movementError },
+                          true
+                        )
                       }
-                      className="w-full accent-red-500"
-                    />
-                  )}
+                      className={`flex items-center justify-between rounded border px-2.5 py-1.5 text-[10.5px] transition-colors ${
+                        activeCrosshair.movementError
+                          ? 'border-accent/40 bg-accent/[0.06] text-ink'
+                          : 'border-line bg-black/15 text-faint'
+                      }`}
+                    >
+                      <span>Movement error</span>
+                      <span className="mono font-medium">{activeCrosshair.movementError ? 'On' : 'Off'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        saveCrosshairProfile(
+                          { ...activeCrosshair, firingError: !activeCrosshair.firingError },
+                          true
+                        )
+                      }
+                      className={`flex items-center justify-between rounded border px-2.5 py-1.5 text-[10.5px] transition-colors ${
+                        activeCrosshair.firingError
+                          ? 'border-accent/40 bg-accent/[0.06] text-ink'
+                          : 'border-line bg-black/15 text-faint'
+                      }`}
+                    >
+                      <span>Firing error</span>
+                      <span className="mono font-medium">{activeCrosshair.firingError ? 'On' : 'Off'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {/* Bot/Target Outline Color */}
+                  <div className="panel-inset p-4">
+                    <div className="eyebrow mb-2.5">Target outline</div>
+                    <div className="grid grid-cols-2 gap-1">
+                      {Object.values(ENEMY_OUTLINE_COLORS).map((c) => {
+                        const selected = (gameplay.enemyOutlineColor || 'red') === c.id;
+                        return (
+                          <button
+                            key={c.id}
+                            onClick={() => updateGameplay({ enemyOutlineColor: c.id })}
+                            className={`inline-flex items-center gap-1.5 rounded px-2 py-1.5 text-[10.5px] transition-colors ${
+                              selected
+                                ? 'bg-white/[0.07] text-ink'
+                                : 'text-faint hover:bg-white/[0.03] hover:text-muted'
+                            }`}
+                          >
+                            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: c.hex }} />
+                            <span>{c.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Arena Theme */}
+                  <div className="panel-inset p-4">
+                    <div className="eyebrow mb-2.5">Arena theme</div>
+                    <div className="space-y-1">
+                      {Object.values(ARENA_THEMES).map((t) => {
+                        const selected = (gameplay.arenaTheme || 'aimlab-studio') === t.id;
+                        return (
+                          <button
+                            key={t.id}
+                            onClick={() => updateGameplay({ arenaTheme: t.id })}
+                            className={`w-full rounded px-2 py-1.5 text-left text-[10.5px] transition-colors ${
+                              selected
+                                ? 'bg-white/[0.07] text-ink'
+                                : 'text-faint hover:bg-white/[0.03] hover:text-muted'
+                            }`}
+                          >
+                            {t.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {/* Graphics Quality */}
+                  <div className="panel-inset p-4">
+                    <div className="mb-2.5 flex items-center gap-2">
+                      <Monitor className="h-3.5 w-3.5 text-faint" strokeWidth={1.7} />
+                      <span className="eyebrow">Graphics quality</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1">
+                      {Object.values(GRAPHICS_PRESETS).map((gp) => (
+                        <button
+                          key={gp.id}
+                          onClick={() => updateGraphics({ quality: gp.id })}
+                          className={`rounded px-2 py-1.5 text-[10.5px] capitalize transition-colors ${
+                            graphics.quality === gp.id
+                              ? 'bg-white/[0.07] text-ink'
+                              : 'text-faint hover:bg-white/[0.03] hover:text-muted'
+                          }`}
+                        >
+                          {gp.id}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Volume + FPS */}
+                  <div className="panel-inset space-y-3 p-4">
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="flex items-center gap-1.5 text-[10.5px] text-muted">
+                          <Volume2 className="h-3.5 w-3.5 text-faint" strokeWidth={1.7} />
+                          Master volume
+                        </span>
+                        <span className="mono text-[10px] text-faint">
+                          {Math.round(audio.masterVolume * 100)}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0"
+                        max="1"
+                        step="0.05"
+                        value={audio.masterVolume}
+                        onChange={(e) => updateAudio({ masterVolume: Number(e.target.value) })}
+                        className="range mt-1"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => updateGraphics({ showFps: !graphics.showFps })}
+                      className="flex w-full items-center justify-between gap-2 text-[10.5px] text-muted"
+                    >
+                      <span>FPS counter</span>
+                      <span
+                        className={`relative h-[16px] w-7 rounded-full border transition-colors ${
+                          graphics.showFps ? 'border-accent/60 bg-accent/25' : 'border-line-strong bg-white/[0.03]'
+                        }`}
+                      >
+                        <span
+                          className={`absolute top-[2px] h-[10px] w-[10px] rounded-full transition-all ${
+                            graphics.showFps ? 'left-[13px] bg-accent' : 'left-[2px] bg-faint'
+                          }`}
+                        />
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {/* Reload Toggle */}
+                  <div className="panel-inset flex items-center justify-between gap-3 p-4">
+                    <div>
+                      <div className="text-[11px] font-medium text-ink">Weapon reload</div>
+                      <div className="mt-0.5 text-[10px] text-faint">
+                        {gameplay.requireReload ?? true ? 'Magazine cycle active' : 'Unlimited fire'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => updateGameplay({ requireReload: !(gameplay.requireReload ?? true) })}
+                      className={`rounded border px-2.5 py-1 text-[10px] font-medium transition-colors ${
+                        gameplay.requireReload ?? true
+                          ? 'border-line-strong bg-white/[0.05] text-ink'
+                          : 'border-accent/40 bg-accent/[0.08] text-accent'
+                      }`}
+                    >
+                      {gameplay.requireReload ?? true ? 'On' : 'Off'}
+                    </button>
+                  </div>
+
+                  {/* Target Distance */}
+                  <div className="panel-inset p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-medium text-ink">Target distance</span>
+                      <Segmented
+                        size="sm"
+                        options={[
+                          { id: 'dynamic', label: 'Mixed' },
+                          { id: 'fixed', label: `${gameplay.targetDistanceMeters || 18}m` },
+                        ]}
+                        value={gameplay.targetDistanceMode || 'dynamic'}
+                        onChange={(value) => updateGameplay({ targetDistanceMode: value })}
+                      />
+                    </div>
+                    {gameplay.targetDistanceMode === 'fixed' && (
+                      <input
+                        type="range"
+                        min="5"
+                        max="50"
+                        step="1"
+                        value={gameplay.targetDistanceMeters || 18}
+                        onChange={(e) =>
+                          updateGameplay({
+                            targetDistanceMode: 'fixed',
+                            targetDistanceMeters: Number(e.target.value),
+                          })
+                        }
+                        className="range mt-2"
+                      />
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -753,8 +804,8 @@ export function TrainingArenaPage() {
       {/* Post-Training Results Modal */}
       <ResultsModal
         result={completedResult}
-        personalBest={personalBest}
-        previousAttempt={previousAttempt}
+        personalBest={completedResult?.priorBest || 0}
+        previousAttempt={completedResult?.priorAttempt || null}
         saveStatus={saveStatus}
         onReplay={handleRestart}
         onSelectMode={() => navigate('/training')}

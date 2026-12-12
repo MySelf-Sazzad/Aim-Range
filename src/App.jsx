@@ -22,22 +22,23 @@ function VisitorActivityTracker() {
 
   useEffect(() => {
     if (location.pathname.startsWith('/admin')) return undefined;
-    const isPlaying = location.pathname === '/arena';
+    // The arena page owns its own presence/play-state reporting; counting a
+    // route visit here would log a drill before the player ever starts one.
+    const isArena = location.pathname === '/arena';
 
     pingVisitorActivity({
       page: location.pathname,
-      isPlaying,
-      eventType: isPlaying ? 'play_start' : 'visit',
+      isPlaying: false,
+      eventType: 'visit',
     });
 
     const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        pingVisitorActivity({
-          page: location.pathname,
-          isPlaying,
-          eventType: 'heartbeat',
-        });
-      }
+      if (document.visibilityState !== 'visible' || isArena) return;
+      pingVisitorActivity({
+        page: location.pathname,
+        isPlaying: false,
+        eventType: 'heartbeat',
+      });
     }, 30_000);
 
     return () => clearInterval(timer);

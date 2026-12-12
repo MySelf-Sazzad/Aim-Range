@@ -1,172 +1,173 @@
 import React from 'react';
 import { Check, Crosshair, Volume2 } from 'lucide-react';
 import { AudioManager } from '../../game/systems/AudioManager.js';
+import { Badge, Button } from '../ui/index.jsx';
 
 export function WeaponCard({ weapon, isSelected, onSelect, onTrainWithWeapon }) {
-  const rec = weapon.recoil || {};
-  const err = weapon.error || {};
+  const recoil = weapon.recoil || {};
+  const error = weapon.error || {};
   const firing = weapon.firing || {};
-  const pitches = rec.pitchAfterShots || [0];
-  const yaws = rec.yawAfterShots || [0];
+  const pitches = recoil.pitchAfterShots || [0];
+  const yaws = recoil.yawAfterShots || [0];
   const maxPitch = Math.max(...pitches, 1);
   const maxYaw = Math.max(...yaws, 0.25);
-  const protectedBullets = rec.side?.protectedBullets ?? 0;
+  const protectedBullets = recoil.side?.protectedBullets ?? 0;
 
-  // Build exact build-13.10 recoil curve from pitchAfterShots & yawAfterShots
   const previewPoints = [];
   const previewShots = Math.min(weapon.magazineSize, pitches.length, 20);
-  const sideSign = rec.side?.first || -1;
-  for (let i = 0; i < previewShots; i++) {
-    const pitch = pitches[i] ?? pitches[pitches.length - 1];
-    const yaw = yaws[i] ?? yaws[yaws.length - 1];
+  const sideSign = recoil.side?.first || -1;
+  for (let index = 0; index < previewShots; index += 1) {
+    const pitch = pitches[index] ?? pitches[pitches.length - 1];
+    const yaw = yaws[index] ?? yaws[yaws.length - 1];
     const signedYaw = sideSign * yaw;
     previewPoints.push({
       x: 50 + (signedYaw / (maxYaw * 1.35)) * 36,
       xMirror: 50 - (signedYaw / (maxYaw * 1.35)) * 36,
       y: 90 - (pitch / (maxPitch * 1.1)) * 78,
-      protected: i < protectedBullets,
+      protected: index < protectedBullets,
     });
   }
 
   const adsSpread =
-    firing.ads && err.ads
-      ? Math.max(0.05, Number(((err.firstShotDegrees || 0) * err.ads.error + err.ads.errorAdd).toFixed(3)))
+    firing.ads && error.ads
+      ? Math.max(0.05, Number(((error.firstShotDegrees || 0) * error.ads.error + error.ads.errorAdd).toFixed(3)))
       : null;
 
+  const specs = [
+    {
+      label: 'Head / body damage',
+      value: `${weapon.headDamage} / ${weapon.bodyDamage}`,
+    },
+    {
+      label: 'Fire rate',
+      value: `${weapon.fireRate}/s · ${Math.round(firing.intervalMs || 1000 / weapon.fireRate)} ms`,
+    },
+    {
+      label: 'Magazine / reload',
+      value: `${weapon.magazineSize} · ${weapon.reloadDuration}s`,
+    },
+    {
+      label: 'Recovery / tap efficiency',
+      value: `${recoil.recoveryTimeSeconds?.value}s · ${recoil.tapEfficiency?.value}×`,
+    },
+    {
+      label: 'First-shot spread',
+      value: `${error.firstShotDegrees}°${adsSpread !== null ? ` · ${adsSpread}° ADS` : ''}`,
+    },
+    {
+      label: 'Protected / max yaw',
+      value: `${protectedBullets} shots · ±${maxYaw.toFixed(1)}°`,
+    },
+  ];
+
   return (
-    <div
-      className={`esports-panel rounded-xl p-5 transition-all flex flex-col justify-between ${
-        isSelected ? 'border-red-500/60 ring-1 ring-red-500/40' : 'hover:border-white/20'
-      }`}
-    >
-      <div>
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <span className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
-              {weapon.category}
-            </span>
-            <h3 className="font-display text-2xl font-bold text-white uppercase">{weapon.name}</h3>
+    <div className={`panel flex flex-col transition-colors ${isSelected ? 'border-accent/35' : ''}`}>
+      <div className="flex items-start justify-between gap-3 border-b border-line p-5">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="eyebrow">{weapon.category}</span>
+            {isSelected && (
+              <Badge tone="accent">
+                <Check className="h-2.5 w-2.5" strokeWidth={2.2} />
+                Default
+              </Badge>
+            )}
           </div>
-          <span
-            className="rounded px-2.5 py-0.5 text-xs font-semibold border"
-            style={{
-              color: weapon.accentColor,
-              borderColor: `${weapon.accentColor}55`,
-              backgroundColor: `${weapon.accentColor}15`,
-            }}
-          >
-            {weapon.firingModeLabel}
-          </span>
+          <h3 className="mt-2 font-display text-[26px] font-medium leading-none tracking-[-0.03em] text-ink">
+            {weapon.name}
+          </h3>
         </div>
+        <Badge tone="neutral">{weapon.firingModeLabel}</Badge>
+      </div>
 
-        <p className="mt-2 text-xs leading-relaxed text-zinc-400">{weapon.description}</p>
+      <div className="flex-1 p-5">
+        <p className="text-[11.5px] leading-relaxed text-muted">{weapon.description}</p>
 
-        {/* Stats + Exact JSON Recoil Curve Plot */}
-        <div className="mt-4 grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-          <div className="sm:col-span-7 space-y-1.5 text-xs">
-            <div className="flex justify-between">
-              <span className="text-zinc-400">Head / Body DMG</span>
-              <span className="font-mono-num font-semibold text-white">
-                {weapon.headDamage} / {weapon.bodyDamage}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-zinc-400">Fire Rate</span>
-              <span className="font-mono-num font-semibold text-white">
-                {weapon.fireRate} /s ({Math.round(firing.intervalMs || 1000 / weapon.fireRate)}ms)
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-zinc-400">Magazine / Reload</span>
-              <span className="font-mono-num font-semibold text-white">
-                {weapon.magazineSize} • {weapon.reloadDuration}s
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-zinc-400">Recovery / Tap Eff.</span>
-              <span className="font-mono-num font-semibold text-emerald-400">
-                {rec.recoveryTimeSeconds?.value}s • {rec.tapEfficiency?.value}x
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-zinc-400">Protected / Max Yaw</span>
-              <span className="font-mono-num font-semibold text-zinc-200">
-                {protectedBullets} shots • ±{maxYaw.toFixed(1)}°
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-zinc-400">1st Shot Spread</span>
-              <span className="font-mono-num font-semibold text-amber-300">
-                {err.firstShotDegrees}°
-                {adsSpread !== null ? ` (${adsSpread}° ADS)` : ''}
-              </span>
-            </div>
-          </div>
+        <div className="mt-4 grid grid-cols-1 items-center gap-4 sm:grid-cols-12">
+          <dl className="divide-y divide-line sm:col-span-7">
+            {specs.map((spec, index) => (
+              <div key={spec.label} className={`flex items-center justify-between gap-3 py-2 ${index === 0 ? 'pt-0' : ''}`}>
+                <dt className="text-[10.5px] text-faint">{spec.label}</dt>
+                <dd className="mono text-right text-[10.5px] font-medium text-muted">{spec.value}</dd>
+              </div>
+            ))}
+          </dl>
 
-          <div className="sm:col-span-5 rounded-lg border border-white/10 bg-black/45 p-2 flex flex-col items-center">
-            <svg viewBox="0 0 100 100" className="h-28 w-28">
-              <line x1="50" y1="8" x2="50" y2="94" stroke="rgba(255,255,255,0.1)" />
-              <line x1="8" y1="90" x2="92" y2="90" stroke="rgba(255,255,255,0.1)" />
-              {previewPoints.map((pt, i) => (
-                <g key={i}>
-                  {!pt.protected && (
-                    <circle cx={pt.xMirror} cy={pt.y} r={1.6} fill={weapon.accentColor} opacity={0.32} />
-                  )}
-                  <circle
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={i === 0 ? 2.8 : 2.1}
-                    fill={i === 0 ? '#ffffff' : pt.protected ? weapon.accentColor : '#f59e0b'}
-                    opacity={0.92}
-                  />
-                </g>
-              ))}
-            </svg>
-            <span className="text-[9px] uppercase tracking-wider text-zinc-500">
-              Max {maxPitch.toFixed(1)}° Pitch • ±{maxYaw.toFixed(1)}° Yaw
-            </span>
+          <div className="sm:col-span-5">
+            <div className="rounded-lg border border-line bg-black/20 p-2.5">
+              <svg viewBox="0 0 100 100" className="mx-auto h-28 w-28" aria-label={`${weapon.name} recoil pattern`}>
+                {[25, 50, 75].map((y) => (
+                  <line key={y} x1="8" y1={y} x2="92" y2={y} stroke="rgba(241,242,233,0.05)" strokeDasharray="2 4" />
+                ))}
+                <line x1="50" y1="8" x2="50" y2="94" stroke="rgba(241,242,233,0.12)" />
+                <line x1="8" y1="92" x2="92" y2="92" stroke="rgba(241,242,233,0.12)" />
+
+                {previewPoints.map((point, index) => (
+                  <g key={index}>
+                    {!point.protected && (
+                      <circle cx={point.xMirror} cy={point.y} r={1.5} fill={weapon.accentColor} opacity={0.14} />
+                    )}
+                    <circle
+                      cx={point.x}
+                      cy={point.y}
+                      r={index === 0 ? 2.7 : 1.9}
+                      fill={index === 0 ? '#f1f2e9' : point.protected ? weapon.accentColor : '#707468'}
+                      opacity={index === 0 ? 1 : 0.9}
+                    />
+                  </g>
+                ))}
+              </svg>
+              <div className="mono mt-1 text-center text-[7.5px] uppercase tracking-[0.12em] text-faint">
+                Recoil / {previewShots} shots
+              </div>
+            </div>
+            <div className="mono mt-2 flex justify-between text-[8px] uppercase tracking-[0.08em] text-faint">
+              <span>Max {maxPitch.toFixed(1)}° pitch</span>
+              <span>±{maxYaw.toFixed(1)}° yaw</span>
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="mt-5 flex items-center gap-2">
+      <div className="mt-auto flex items-center gap-1.5 border-t border-line p-4">
         <button
           type="button"
           onClick={async () => {
             await AudioManager.ensureDecoded();
             if (weapon.firingMode === 'auto') {
               const stepMs = 1000 / weapon.fireRate;
-              for (let i = 0; i < 4; i++) {
-                setTimeout(() => AudioManager.playWeaponFire(weapon.id, i), i * stepMs);
+              for (let index = 0; index < 4; index += 1) {
+                setTimeout(() => AudioManager.playWeaponFire(weapon.id, index), index * stepMs);
               }
             } else {
               AudioManager.playWeaponFire(weapon.id, 0);
             }
           }}
-          title={weapon.firingMode === 'auto' ? 'Preview 4-round burst audio' : 'Preview single tap audio'}
-          className="inline-flex items-center justify-center gap-1 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 px-2.5 py-2 text-xs text-zinc-200 cursor-pointer"
+          title={weapon.firingMode === 'auto' ? 'Preview 4-round burst' : 'Preview single tap'}
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-line bg-white/[0.02] text-muted transition-colors hover:border-line-strong hover:text-ink"
         >
-          <Volume2 className="h-3.5 w-3.5 text-zinc-300" />
-          <span>{weapon.firingMode === 'auto' ? 'Burst' : 'Tap'}</span>
+          <Volume2 className="h-3.5 w-3.5" strokeWidth={1.7} />
         </button>
-        <button
+
+        <Button
+          variant={isSelected ? 'soft' : 'outline'}
+          size="md"
+          className="flex-1"
           onClick={() => onSelect(weapon.id)}
-          className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-            isSelected
-              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-              : 'bg-white/5 hover:bg-white/10 text-zinc-200 border border-white/10'
-          }`}
         >
-          {isSelected && <Check className="h-3.5 w-3.5" />}
-          {isSelected ? 'Default Weapon' : 'Set as Default'}
-        </button>
-        <button
+          {isSelected && <Check className="h-3 w-3" />}
+          {isSelected ? 'Default' : 'Set default'}
+        </Button>
+
+        <Button
+          variant="accent"
+          size="md"
+          className="flex-1"
           onClick={() => onTrainWithWeapon(weapon.id)}
-          className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-red-600 hover:bg-red-500 px-3 py-2 text-xs font-semibold text-white cursor-pointer"
         >
-          <Crosshair className="h-3.5 w-3.5" />
-          Equip in Range
-        </button>
+          <Crosshair className="h-3.5 w-3.5" strokeWidth={1.7} />
+          Equip
+        </Button>
       </div>
     </div>
   );

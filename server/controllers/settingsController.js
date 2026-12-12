@@ -58,14 +58,29 @@ export async function saveUserSettings(req, res) {
       req.body || {};
 
     if (sensitivity || audio || graphics || gameplay) {
-      const existing = await queryOne('SELECT id FROM player_settings WHERE user_id = ?', [
-        req.user.id,
-      ]);
+      const existing = await queryOne(
+        'SELECT sensitivity_json, audio_json, graphics_json, gameplay_json FROM player_settings WHERE user_id = ?',
+        [req.user.id]
+      );
 
-      const sensJson = JSON.stringify(sensitivity || {});
-      const audioJson = JSON.stringify(audio || {});
-      const gfxJson = JSON.stringify(graphics || {});
-      const gpJson = JSON.stringify(gameplay || {});
+      const mergeJson = (existingJson, update) => {
+        let base = {};
+        try {
+          const parsed = JSON.parse(existingJson);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) base = parsed;
+        } catch {
+          // Ignore malformed legacy JSON and start from an empty object
+        }
+        const patch =
+          update && typeof update === 'object' && !Array.isArray(update) ? update : {};
+        return JSON.stringify({ ...base, ...patch });
+      };
+
+      // Partial PUTs must not wipe the settings columns they don't include.
+      const sensJson = mergeJson(existing?.sensitivity_json, sensitivity);
+      const audioJson = mergeJson(existing?.audio_json, audio);
+      const gfxJson = mergeJson(existing?.graphics_json, graphics);
+      const gpJson = mergeJson(existing?.gameplay_json, gameplay);
 
       if (existing) {
         await execute(

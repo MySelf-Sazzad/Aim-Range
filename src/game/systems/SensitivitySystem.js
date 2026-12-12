@@ -72,12 +72,10 @@ export function calculateEDPI(dpi, sensitivity) {
  */
 export function calculateCmPer360(dpi, sensitivity) {
   const edpi = calculateEDPI(dpi, sensitivity);
-  const countsPer360 = 360 / (edpi * VALORANT_YAW_DEG);
-  const inchesPer360 = countsPer360 / 1; // Wait: counts / DPI * 2.54 -> edpi already has DPI, wait:
-  // countsFor360 = 360 / (sensitivity * VALORANT_YAW_DEG)
-  // inchesFor360 = countsFor360 / dpi = 360 / (dpi * sensitivity * VALORANT_YAW_DEG)
-  const inches = 360 / (edpi * VALORANT_YAW_DEG);
-  return Math.round(inches * 2.54 * 100) / 100;
+  // countsFor360 = 360 / (sensitivity * 0.07); inchesFor360 = countsFor360 / dpi
+  // -> 360 / (dpi * sensitivity * 0.07), which reduces to 360 / (edpi * 0.07).
+  const inchesPer360 = 360 / (edpi * VALORANT_YAW_DEG);
+  return Math.round(inchesPer360 * 2.54 * 100) / 100;
 }
 
 /**

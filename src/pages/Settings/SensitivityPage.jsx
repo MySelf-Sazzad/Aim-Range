@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Info, Play, Save, RotateCcw, Sliders } from 'lucide-react';
+import { Info, Play, RotateCcw, Save, SlidersHorizontal } from 'lucide-react';
 import { AppLayout } from '../../layouts/AppLayout.jsx';
 import {
   DEFAULT_SENSITIVITY_SETTINGS,
@@ -9,6 +9,13 @@ import {
   calculateEDPI,
 } from '../../game/systems/SensitivitySystem.js';
 import { useApp } from '../../context/AppContext.jsx';
+import {
+  Badge,
+  Button,
+  PageHeader,
+  RangeControl,
+  Toggle,
+} from '../../components/ui/index.jsx';
 
 export function SensitivityPage() {
   const { sensitivity, updateSensitivity, gameplay } = useApp();
@@ -27,11 +34,8 @@ export function SensitivityPage() {
   const cm360 = calculateCmPer360(sensitivity.dpi, sensitivity.sensitivity);
 
   const handleSaveCustomConfig = () => {
-    const label = configName.trim() || `${edpi} eDPI Setup`;
-    const next = [
-      { id: `sens-${Date.now()}`, name: label, ...sensitivity },
-      ...savedConfigs,
-    ].slice(0, 12);
+    const label = configName.trim() || `${edpi} eDPI setup`;
+    const next = [{ id: `sens-${Date.now()}`, name: label, ...sensitivity }, ...savedConfigs].slice(0, 12);
     setSavedConfigs(next);
     localStorage.setItem('aimforge_saved_sens_configs', JSON.stringify(next));
     setConfigName('');
@@ -40,283 +44,302 @@ export function SensitivityPage() {
   return (
     <AppLayout>
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <PageHeader
+          eyebrow="Calibration / mouse"
+          title="Mouse & sensitivity."
+          description="Valorant-calibrated yaw scale at 0.07° per count. Your DPI, sensitivity, and multipliers apply directly to the Pointer Lock camera."
+          actions={
+            <Button
+              variant="accent"
+              onClick={() =>
+                navigate(`/arena?mode=${gameplay.defaultMode || 'static'}&weapon=${gameplay.defaultWeapon || 'vandal'}`)
+              }
+            >
+              <Play className="h-3.5 w-3.5 fill-current" />
+              Test in range
+            </Button>
+          }
+        />
+
+        <div className="panel flex items-start gap-3 border-line-strong/60 p-4">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" strokeWidth={1.7} />
           <div>
-            <h1 className="font-display text-3xl font-bold text-white uppercase">Mouse DPI &amp; Sensitivity</h1>
-            <p className="text-sm text-zinc-400">
-              Valorant-calibrated yaw scale (0.07°/count). Changes apply directly to the 3D Pointer Lock camera.
+            <p className="text-[11.5px] font-medium text-ink">Hardware DPI cannot be read by the browser</p>
+            <p className="mt-1 max-w-3xl text-[11px] leading-relaxed text-muted">
+              Web browsers abstract physical mouse DPI for security reasons. Enter the DPI from your mouse
+              software (400, 800, 1600…) so AIM RANGE can compute eDPI and physical cm/360°. In-game camera
+              rotation uses raw Pointer Lock <span className="mono text-[10px] text-ink">movementX / movementY</span>{' '}
+              values at Valorant&apos;s yaw scale.
             </p>
           </div>
-          <button
-            onClick={() =>
-              navigate(`/arena?mode=${gameplay.defaultMode || 'static'}&weapon=${gameplay.defaultWeapon || 'vandal'}`)
-            }
-            className="inline-flex items-center gap-2 rounded-lg bg-red-600 hover:bg-red-500 px-4 py-2.5 text-sm font-semibold text-white cursor-pointer"
-          >
-            <Play className="h-4 w-4 fill-current" />
-            Test Sensitivity in 3D Range
-          </button>
         </div>
 
-        {/* Browser DPI Limitation Banner */}
-        <div className="flex items-start gap-3 rounded-xl border border-sky-500/30 bg-sky-500/10 p-4 text-xs text-sky-200">
-          <Info className="h-5 w-5 text-sky-400 shrink-0 mt-0.5" />
-          <div>
-            <span className="font-semibold text-white">Hardware DPI Browser Limitation: </span>
-            Web browsers cannot read your physical mouse&apos;s hardware DPI setting for security and hardware abstraction reasons.
-            Enter your actual mouse DPI below (e.g., 400, 800, 1600) so AIM RANGE can accurately calculate your{' '}
-            <strong>eDPI</strong> and physical <strong>cm/360</strong> distance. In-game camera rotation uses Pointer Lock{' '}
-            <code>movementX / movementY</code> at Valorant&apos;s yaw scale.
-          </div>
-        </div>
-
-        {/* Live Readouts */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="esports-panel rounded-xl p-5 esports-accent-border">
-            <div className="text-xs uppercase tracking-wider text-zinc-400">Effective DPI (eDPI)</div>
-            <div className="font-mono-num mt-1 text-4xl font-bold text-red-400">{edpi}</div>
-            <div className="mt-1 text-xs text-zinc-500">
-              {sensitivity.dpi} DPI × {sensitivity.sensitivity} Sens
+        <div className="panel grid grid-cols-1 divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <div className="p-5 sm:p-6">
+            <div className="eyebrow">Effective DPI</div>
+            <div className="mono mt-2 text-[38px] font-medium leading-none tracking-[-0.03em] text-accent">
+              {edpi}
+            </div>
+            <div className="mono mt-3 text-[9px] uppercase tracking-[0.1em] text-faint">
+              {sensitivity.dpi} DPI × {sensitivity.sensitivity} sens
             </div>
           </div>
-
-          <div className="esports-panel rounded-xl p-5">
-            <div className="text-xs uppercase tracking-wider text-zinc-400">Estimated cm / 360°</div>
-            <div className="font-mono-num mt-1 text-4xl font-bold text-white">{cm360} cm</div>
-            <div className="mt-1 text-xs text-zinc-500">
-              {(cm360 / 2.54).toFixed(1)} inches per full 360° turn
+          <div className="p-5 sm:p-6">
+            <div className="eyebrow">cm / 360°</div>
+            <div className="mono mt-2 text-[38px] font-medium leading-none tracking-[-0.03em] text-ink">
+              {cm360}
+            </div>
+            <div className="mono mt-3 text-[9px] uppercase tracking-[0.1em] text-faint">
+              {(cm360 / 2.54).toFixed(1)} inches per full turn
             </div>
           </div>
-
-          <div className="esports-panel rounded-xl p-5">
-            <div className="text-xs uppercase tracking-wider text-zinc-400">Horizontal FOV</div>
-            <div className="font-mono-num mt-1 text-4xl font-bold text-emerald-400">{sensitivity.fov}°</div>
-            <div className="mt-1 text-xs text-zinc-500">Valorant default is 103° HFOV</div>
+          <div className="p-5 sm:p-6">
+            <div className="eyebrow">Horizontal FOV</div>
+            <div className="mono mt-2 text-[38px] font-medium leading-none tracking-[-0.03em] text-ink">
+              {sensitivity.fov}°
+            </div>
+            <div className="mono mt-3 text-[9px] uppercase tracking-[0.1em] text-faint">
+              Valorant default · 103°
+            </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-          {/* Main Controls */}
-          <div className="xl:col-span-7 esports-panel rounded-xl p-6 space-y-5">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="font-display text-xl font-bold text-white uppercase flex items-center gap-2">
-                <Sliders className="h-4 w-4 text-red-400" />
-                Sensitivity Tuning
-              </h2>
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          <div className="panel xl:col-span-7">
+            <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="h-3.5 w-3.5 text-muted" strokeWidth={1.7} />
+                <h2 className="font-display text-base font-medium text-ink">Calibration</h2>
+              </div>
               <button
                 onClick={() => updateSensitivity(DEFAULT_SENSITIVITY_SETTINGS)}
-                className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-white cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-[10.5px] text-faint transition-colors hover:text-ink"
               >
-                <RotateCcw className="h-3.5 w-3.5" /> Reset Defaults
+                <RotateCcw className="h-3 w-3" strokeWidth={1.7} />
+                Reset defaults
               </button>
             </div>
 
-            {/* Mouse DPI */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+            <div className="space-y-6 p-5">
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1.5">Mouse Hardware DPI</label>
-                <input
-                  type="number"
-                  min={100}
-                  max={25600}
-                  step={50}
-                  value={sensitivity.dpi}
-                  onChange={(e) => updateSensitivity({ dpi: Number(e.target.value) || 800 })}
-                  className="w-full rounded-lg border border-white/10 bg-black/50 px-3.5 py-2.5 font-mono-num text-sm text-white focus:border-red-500 focus:outline-none"
-                />
+                <div className="mb-2 flex items-center justify-between">
+                  <label htmlFor="dpi-input" className="text-[11.5px] text-muted">
+                    Mouse hardware DPI
+                  </label>
+                  <span className="mono text-[9px] uppercase tracking-[0.1em] text-faint">Native sensor</span>
+                </div>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <input
+                    id="dpi-input"
+                    type="number"
+                    min={100}
+                    max={25600}
+                    step={50}
+                    value={sensitivity.dpi}
+                    onChange={(event) => updateSensitivity({ dpi: Number(event.target.value) || 800 })}
+                    className="field mono sm:w-32"
+                  />
+                  <div className="grid flex-1 grid-cols-5 gap-1">
+                    {[400, 800, 1200, 1600, 3200].map((value) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => updateSensitivity({ dpi: value })}
+                        className={`rounded-md border py-2 text-[10.5px] font-medium transition-colors ${
+                          sensitivity.dpi === value
+                            ? 'border-accent/45 bg-accent/[0.07] text-ink'
+                            : 'border-line bg-black/15 text-faint hover:border-line-strong hover:text-ink'
+                        }`}
+                      >
+                        {value}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
-              <div className="flex gap-1.5">
-                {[400, 800, 1200, 1600, 3200].map((d) => (
-                  <button
-                    key={d}
-                    onClick={() => updateSensitivity({ dpi: d })}
-                    className={`flex-1 rounded-md border py-2.5 text-xs font-mono-num cursor-pointer ${
-                      sensitivity.dpi === d
-                        ? 'border-red-500 bg-red-500/20 text-white'
-                        : 'border-white/10 bg-black/35 text-zinc-400 hover:text-white'
-                    }`}
-                  >
-                    {d}
-                  </button>
-                ))}
-              </div>
-            </div>
 
-            {/* In-game Sensitivity */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-medium text-zinc-300">In-Game Sensitivity</label>
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <label htmlFor="sens-input" className="text-[11.5px] text-muted">
+                    In-game sensitivity
+                  </label>
+                  <input
+                    id="sens-input"
+                    type="number"
+                    min={0.01}
+                    max={5}
+                    step={0.01}
+                    value={sensitivity.sensitivity}
+                    onChange={(event) =>
+                      updateSensitivity({ sensitivity: Number(event.target.value) || 0.35 })
+                    }
+                    className="field mono !w-20 !py-1.5 text-right !text-[11px]"
+                  />
+                </div>
                 <input
-                  type="number"
-                  min={0.01}
-                  max={5}
-                  step={0.01}
+                  type="range"
+                  min="0.05"
+                  max="2.5"
+                  step="0.01"
                   value={sensitivity.sensitivity}
-                  onChange={(e) => updateSensitivity({ sensitivity: Number(e.target.value) || 0.35 })}
-                  className="w-24 rounded-md border border-white/10 bg-black/50 px-2.5 py-1 text-right font-mono-num text-sm text-white"
+                  onChange={(event) => updateSensitivity({ sensitivity: Number(event.target.value) })}
+                  className="range"
                 />
-              </div>
-              <input
-                type="range"
-                min="0.05"
-                max="2.5"
-                step="0.01"
-                value={sensitivity.sensitivity}
-                onChange={(e) => updateSensitivity({ sensitivity: Number(e.target.value) })}
-                className="w-full accent-red-500"
-              />
-            </div>
-
-            {/* Axis Multipliers & ADS & FOV */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-              <div>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="text-zinc-400">Horizontal Multiplier</span>
-                  <span className="font-mono-num text-white">{sensitivity.horizontalMultiplier}x</span>
+                <div className="mono mt-1 flex justify-between text-[8px] uppercase tracking-[0.1em] text-faint">
+                  <span>0.05</span>
+                  <span>{edpi} eDPI</span>
+                  <span>2.50</span>
                 </div>
-                <input
-                  type="range"
-                  min="0.5"
-                  max="2.0"
-                  step="0.05"
+              </div>
+
+              <div className="grid grid-cols-1 gap-5 border-t border-line pt-5 sm:grid-cols-2">
+                <RangeControl
+                  label="Horizontal multiplier"
                   value={sensitivity.horizontalMultiplier}
-                  onChange={(e) => updateSensitivity({ horizontalMultiplier: Number(e.target.value) })}
-                  className="w-full accent-red-500"
+                  valueLabel={`${sensitivity.horizontalMultiplier}×`}
+                  min={0.5}
+                  max={2}
+                  step={0.05}
+                  onChange={(value) => updateSensitivity({ horizontalMultiplier: value })}
                 />
-              </div>
-              <div>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="text-zinc-400">Vertical Multiplier</span>
-                  <span className="font-mono-num text-white">{sensitivity.verticalMultiplier}x</span>
-                </div>
-                <input
-                  type="range"
-                  min="0.5"
-                  max="2.0"
-                  step="0.05"
+                <RangeControl
+                  label="Vertical multiplier"
                   value={sensitivity.verticalMultiplier}
-                  onChange={(e) => updateSensitivity({ verticalMultiplier: Number(e.target.value) })}
-                  className="w-full accent-red-500"
+                  valueLabel={`${sensitivity.verticalMultiplier}×`}
+                  min={0.5}
+                  max={2}
+                  step={0.05}
+                  onChange={(value) => updateSensitivity({ verticalMultiplier: value })}
                 />
-              </div>
-              <div>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="text-zinc-400">ADS Sensitivity Multiplier</span>
-                  <span className="font-mono-num text-white">{sensitivity.adsMultiplier}x</span>
-                </div>
-                <input
-                  type="range"
-                  min="0.4"
-                  max="1.5"
-                  step="0.05"
+                <RangeControl
+                  label="ADS multiplier"
                   value={sensitivity.adsMultiplier}
-                  onChange={(e) => updateSensitivity({ adsMultiplier: Number(e.target.value) })}
-                  className="w-full accent-red-500"
+                  valueLabel={`${sensitivity.adsMultiplier}×`}
+                  min={0.4}
+                  max={1.5}
+                  step={0.05}
+                  onChange={(value) => updateSensitivity({ adsMultiplier: value })}
                 />
-              </div>
-              <div>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="text-zinc-400">Field of View (HFOV)</span>
-                  <span className="font-mono-num text-white">{sensitivity.fov}°</span>
-                </div>
-                <input
-                  type="range"
-                  min="75"
-                  max="120"
-                  step="1"
+                <RangeControl
+                  label="Field of view (HFOV)"
                   value={sensitivity.fov}
-                  onChange={(e) => updateSensitivity({ fov: Number(e.target.value) })}
-                  className="w-full accent-red-500"
+                  valueLabel={`${sensitivity.fov}°`}
+                  min={75}
+                  max={120}
+                  step={1}
+                  onChange={(value) => updateSensitivity({ fov: value })}
                 />
               </div>
-            </div>
 
-            {/* Toggles */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-white/10">
-              <label className="flex items-center justify-between rounded-lg border border-white/10 bg-black/30 p-3 text-xs cursor-pointer">
-                <div>
-                  <div className="font-semibold text-zinc-200">Raw Mouse Input</div>
-                  <div className="text-zinc-500">Requests unadjustedMovement in Pointer Lock</div>
-                </div>
-                <input
-                  type="checkbox"
+              <div className="grid grid-cols-1 gap-3 border-t border-line pt-5 sm:grid-cols-2">
+                <Toggle
                   checked={sensitivity.rawInput}
-                  onChange={(e) => updateSensitivity({ rawInput: e.target.checked })}
-                  className="accent-red-500"
+                  onChange={(value) => updateSensitivity({ rawInput: value })}
+                  label="Raw mouse input"
+                  description="Requests unadjustedMovement in Pointer Lock"
                 />
-              </label>
-
-              <label className="flex items-center justify-between rounded-lg border border-white/10 bg-black/30 p-3 text-xs cursor-pointer">
-                <div>
-                  <div className="font-semibold text-zinc-200">Mouse Smoothing</div>
-                  <div className="text-zinc-500">Interpolates jitter (off recommended for FPS)</div>
-                </div>
-                <input
-                  type="checkbox"
+                <Toggle
                   checked={sensitivity.mouseSmoothing}
-                  onChange={(e) => updateSensitivity({ mouseSmoothing: e.target.checked })}
-                  className="accent-red-500"
+                  onChange={(value) => updateSensitivity({ mouseSmoothing: value })}
+                  label="Mouse smoothing"
+                  description="Interpolates jitter — off recommended for FPS"
                 />
-              </label>
+              </div>
             </div>
           </div>
 
-          {/* Right: Presets & Saved Custom Configurations */}
-          <div className="xl:col-span-5 space-y-5">
-            <div className="esports-panel rounded-xl p-5 space-y-3">
-              <h2 className="font-display text-lg font-bold text-white uppercase">Pro Sensitivity Presets</h2>
-              <div className="space-y-2">
-                {SENSITIVITY_PRESETS.map((p) => (
-                  <button
-                    key={p.id}
-                    onClick={() => updateSensitivity(p)}
-                    className="w-full rounded-lg border border-white/10 bg-black/35 hover:border-red-500/50 p-3 text-left transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center justify-between text-xs font-semibold text-white">
-                      <span>{p.name}</span>
-                      <span className="font-mono-num text-red-400">
-                        {p.dpi} DPI • {p.sensitivity}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[11px] text-zinc-400">{p.description}</p>
-                  </button>
-                ))}
+          <div className="space-y-5 xl:col-span-5">
+            <div className="panel">
+              <div className="flex items-center justify-between border-b border-line px-5 py-4">
+                <h2 className="font-display text-base font-medium text-ink">Pro presets</h2>
+                <span className="mono text-[8.5px] uppercase tracking-[0.1em] text-faint">1-click apply</span>
+              </div>
+              <div className="space-y-1.5 p-3">
+                {SENSITIVITY_PRESETS.map((preset) => {
+                  const isActive =
+                    sensitivity.dpi === preset.dpi &&
+                    Number(sensitivity.sensitivity) === Number(preset.sensitivity);
+                  return (
+                    <button
+                      key={preset.id}
+                      onClick={() => updateSensitivity(preset)}
+                      className={`group flex w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-3 text-left transition-colors ${
+                        isActive
+                          ? 'border-accent/35 bg-accent/[0.04]'
+                          : 'border-transparent hover:border-line hover:bg-white/[0.02]'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11.5px] font-medium text-ink">{preset.name}</span>
+                          {isActive && <Badge tone="accent">Active</Badge>}
+                        </div>
+                        <p className="mt-0.5 line-clamp-1 text-[10px] text-faint">{preset.description}</p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className="mono text-[11px] text-muted">
+                          {preset.dpi} · {preset.sensitivity}
+                        </div>
+                        <div className="mono mt-0.5 text-[8.5px] uppercase tracking-[0.08em] text-faint">
+                          {calculateEDPI(preset.dpi, preset.sensitivity)} eDPI
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            <div className="esports-panel rounded-xl p-5 space-y-3">
-              <h2 className="font-display text-lg font-bold text-white uppercase">Save Custom Setup</h2>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={configName}
-                  onChange={(e) => setConfigName(e.target.value)}
-                  placeholder="Setup name (e.g. Rifle Anchor)"
-                  className="flex-1 rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-xs text-white focus:outline-none"
-                />
-                <button
-                  onClick={handleSaveCustomConfig}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 hover:bg-red-500 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
-                >
-                  <Save className="h-3.5 w-3.5" /> Save
-                </button>
+            <div className="panel">
+              <div className="border-b border-line px-5 py-4">
+                <h2 className="font-display text-base font-medium text-ink">Saved setups</h2>
+                <p className="mt-0.5 text-[10.5px] text-faint">Stored locally in this browser</p>
               </div>
-              {savedConfigs.length > 0 && (
-                <div className="space-y-1.5 pt-2 max-h-44 overflow-y-auto">
-                  {savedConfigs.map((c) => (
-                    <button
-                      key={c.id}
-                      onClick={() => updateSensitivity(c)}
-                      className="w-full flex items-center justify-between rounded-md border border-white/10 bg-black/30 hover:border-red-500/40 px-3 py-2 text-xs text-zinc-300 cursor-pointer"
-                    >
-                      <span className="font-medium text-white">{c.name}</span>
-                      <span className="font-mono-num text-zinc-400">
-                        {calculateEDPI(c.dpi, c.sensitivity)} eDPI
-                      </span>
-                    </button>
-                  ))}
+              <div className="space-y-3 p-5">
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={configName}
+                    onChange={(event) => setConfigName(event.target.value)}
+                    placeholder="Setup name, e.g. rifle anchor"
+                    className="field"
+                  />
+                  <Button variant="accent" size="md" onClick={handleSaveCustomConfig} className="shrink-0">
+                    <Save className="h-3.5 w-3.5" strokeWidth={1.7} />
+                    Save
+                  </Button>
                 </div>
-              )}
+
+                {savedConfigs.length === 0 ? (
+                  <p className="py-4 text-center text-[10.5px] text-faint">
+                    No saved setups yet. Calibrate, then save this configuration.
+                  </p>
+                ) : (
+                  <div className="max-h-48 space-y-1 overflow-y-auto pr-1">
+                    {savedConfigs.map((config) => (
+                      <button
+                        key={config.id}
+                        onClick={() => updateSensitivity(config)}
+                        className="flex w-full items-center justify-between gap-3 rounded-md border border-transparent px-2.5 py-2 text-left transition-colors hover:border-line hover:bg-white/[0.02]"
+                      >
+                        <span className="truncate text-[11px] text-muted">{config.name}</span>
+                        <span className="mono shrink-0 text-[9.5px] text-faint">
+                          {calculateEDPI(config.dpi, config.sensitivity)} eDPI
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="panel border-dashed p-5">
+              <div className="eyebrow">Calibration note</div>
+              <p className="mt-2 text-[11px] leading-relaxed text-muted">
+                Match the sensitivity you use in-game, not a pro&apos;s. Consistency beats optimum. If
+                your cm/360° is under 20, expect to rely on wrist flicks; over 50 requires broader arm
+                movement.
+              </p>
             </div>
           </div>
         </div>
