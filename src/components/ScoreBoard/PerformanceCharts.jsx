@@ -1,217 +1,99 @@
-import React, { useId } from 'react';
+import React from 'react';
 
-export function SimpleLineChart({
-  data = [],
-  dataKey = 'score',
-  color = '#cdff3f',
-  unit = '',
-  title,
-}) {
-  const gradientId = useId().replace(/:/g, '');
-
+export function SimpleLineChart({ data = [], dataKey = 'score', color = '#ff4655', unit = '', title }) {
   if (!data || data.length === 0) {
     return (
-      <div className="flex h-52 flex-col items-center justify-center gap-2 rounded-lg border border-line/70 bg-black/10 text-center">
-        <span className="mono text-[9px] uppercase tracking-[0.14em] text-faint">No signal</span>
-        <span className="text-xs text-faint">Complete a session to plot {title || 'this metric'}.</span>
+      <div className="flex h-44 items-center justify-center rounded-lg border border-white/5 bg-black/25 text-xs text-zinc-500">
+        Complete at least one session to view {title || 'chart'}.
       </div>
     );
   }
 
-  const values = data.map((entry) => Number(entry[dataKey] || 0));
+  const values = data.map((d) => Number(d[dataKey] || 0));
   const minVal = Math.min(...values);
-  const maxVal = Math.max(...values);
-  const span = maxVal - minVal || Math.max(1, maxVal * 0.1);
-  const lower = Math.max(0, minVal - span * 0.15);
-  const upper = maxVal + span * 0.15;
+  const maxVal = Math.max(...values, minVal + 1);
+  const w = 520;
+  const h = 160;
+  const padX = 28;
+  const padY = 18;
+  const plotW = w - padX * 2;
+  const plotH = h - padY * 2;
 
-  const width = 600;
-  const height = 200;
-  const pad = { top: 14, right: 14, bottom: 26, left: 38 };
-  const plotW = width - pad.left - pad.right;
-  const plotH = height - pad.top - pad.bottom;
-
-  const points = values.map((value, index) => {
-    const x =
-      values.length === 1
-        ? pad.left + plotW / 2
-        : pad.left + (index / (values.length - 1)) * plotW;
-    const y = pad.top + plotH - ((value - lower) / (upper - lower || 1)) * plotH;
-    return { x, y, value, label: data[index].label };
+  const points = values.map((v, idx) => {
+    const x = values.length === 1 ? padX + plotW / 2 : padX + (idx / (values.length - 1)) * plotW;
+    const y = padY + plotH - ((v - minVal) / (maxVal - minVal || 1)) * plotH;
+    return { x, y, v, label: data[idx].label };
   });
 
-  const pathD = points
-    .map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`)
-    .join(' ');
-  const baseline = pad.top + plotH;
-  const areaD = `${pathD} L ${points[points.length - 1].x.toFixed(1)} ${baseline} L ${points[0].x.toFixed(1)} ${baseline} Z`;
-  const average = values.reduce((sum, value) => sum + value, 0) / values.length;
-  const averageY = pad.top + plotH - ((average - lower) / (upper - lower || 1)) * plotH;
-  const gridSteps = [0, 0.33, 0.66, 1];
-  const last = points[points.length - 1];
+  const pathD = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+  const areaD = `${pathD} L ${points[points.length - 1].x.toFixed(1)} ${(padY + plotH).toFixed(1)} L ${points[0].x.toFixed(1)} ${(padY + plotH).toFixed(1)} Z`;
 
   return (
     <div className="w-full">
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-52 w-full overflow-visible" role="img" aria-label={title || dataKey}>
+      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-44 overflow-visible">
         <defs>
-          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={color} stopOpacity="0.16" />
-            <stop offset="100%" stopColor={color} stopOpacity="0" />
+          <linearGradient id={`grad-${dataKey}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={color} stopOpacity="0.32" />
+            <stop offset="100%" stopColor={color} stopOpacity="0.0" />
           </linearGradient>
         </defs>
 
-        {gridSteps.map((step) => {
-          const y = pad.top + step * plotH;
-          const value = Math.round(upper - step * (upper - lower));
+        {/* Horizontal grid lines */}
+        {[0, 0.5, 1].map((t) => {
+          const y = padY + t * plotH;
+          const val = Math.round(maxVal - t * (maxVal - minVal));
           return (
-            <g key={step}>
-              <line
-                x1={pad.left}
-                y1={y}
-                x2={width - pad.right}
-                y2={y}
-                stroke="rgba(241,242,233,0.055)"
-                strokeDasharray={step === 1 ? '0' : '2 5'}
-              />
-              <text
-                x={pad.left - 8}
-                y={y + 3}
-                textAnchor="end"
-                fill="#6b6e61"
-                style={{ fontFamily: 'var(--font-mono)', fontSize: 8 }}
-              >
-                {value}{unit}
+            <g key={t}>
+              <line x1={padX} y1={y} x2={w - padX} y2={y} stroke="rgba(255,255,255,0.07)" strokeDasharray="3 3" />
+              <text x={padX - 6} y={y + 3} textAnchor="end" className="fill-zinc-500 text-[9px] font-mono">
+                {val}{unit}
               </text>
             </g>
           );
         })}
 
-        <line
-          x1={pad.left}
-          y1={averageY}
-          x2={width - pad.right}
-          y2={averageY}
-          stroke="rgba(241,242,233,0.18)"
-          strokeDasharray="3 4"
-        />
-        <text
-          x={width - pad.right}
-          y={averageY - 5}
-          textAnchor="end"
-          fill="#6b6e61"
-          style={{ fontFamily: 'var(--font-mono)', fontSize: 7.5, letterSpacing: '0.08em' }}
-        >
-          AVG
-        </text>
-
-        {points.length > 1 && <path d={areaD} fill={`url(#${gradientId})`} />}
+        {points.length > 1 && <path d={areaD} fill={`url(#grad-${dataKey})`} />}
         {points.length > 1 && (
-          <path d={pathD} fill="none" stroke={color} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          <path d={pathD} fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
         )}
 
-        {points.map((point, index) => (
-          <g key={index} className="group">
-            <circle cx={point.x} cy={point.y} r="7" fill="transparent" />
-            <circle
-              cx={point.x}
-              cy={point.y}
-              r="2.2"
-              fill={index === points.length - 1 ? color : '#0a0b09'}
-              stroke={color}
-              strokeWidth="1.2"
-            />
-            <title>{`${point.label ?? `Run ${index + 1}`}: ${point.value}${unit}`}</title>
+        {points.map((p, idx) => (
+          <g key={idx}>
+            <circle cx={p.x} cy={p.y} r="3.5" fill="#0b0d13" stroke={color} strokeWidth="2" />
+            <title>{`${p.label}: ${p.v}${unit}`}</title>
           </g>
         ))}
-
-        {points.length > 0 && (
-          <g>
-            <circle cx={last.x} cy={last.y} r="6" fill="none" stroke={color} strokeOpacity="0.25" />
-            <circle cx={last.x} cy={last.y} r="2.6" fill={color} />
-          </g>
-        )}
-
-        <text
-          x={pad.left}
-          y={height - 6}
-          fill="#6b6e61"
-          style={{ fontFamily: 'var(--font-mono)', fontSize: 8 }}
-        >
-          {data[0]?.label ?? ''}
-        </text>
-        <text
-          x={width - pad.right}
-          y={height - 6}
-          textAnchor="end"
-          fill="#6b6e61"
-          style={{ fontFamily: 'var(--font-mono)', fontSize: 8 }}
-        >
-          {data[data.length - 1]?.label ?? ''}
-        </text>
       </svg>
     </div>
   );
 }
 
-export function SimpleBarChart({
-  data = [],
-  dataKey = 'avgScore',
-  labelKey = 'label',
-  color = '#cdff3f',
-  unit = '',
-}) {
+export function SimpleBarChart({ data = [], dataKey = 'avgScore', labelKey = 'label', color = '#38bdf8', unit = '' }) {
   if (!data || data.length === 0) {
     return (
-      <div className="flex h-44 flex-col items-center justify-center gap-2 rounded-lg border border-line/70 bg-black/10 text-center">
-        <span className="mono text-[9px] uppercase tracking-[0.14em] text-faint">No signal</span>
-        <span className="text-xs text-faint">No activity recorded yet.</span>
+      <div className="flex h-44 items-center justify-center rounded-lg border border-white/5 bg-black/25 text-xs text-zinc-500">
+        No activity recorded yet.
       </div>
     );
   }
 
-  const maxVal = Math.max(...data.map((entry) => Number(entry[dataKey] || 0)), 1);
+  const maxVal = Math.max(...data.map((d) => Number(d[dataKey] || 0)), 1);
 
   return (
-    <div className="flex h-44 items-end gap-1.5 pt-5">
-      {data.map((entry, index) => {
-        const value = Number(entry[dataKey] || 0);
-        const pct = Math.max(2, (value / maxVal) * 100);
+    <div className="flex h-44 items-end gap-2 pt-4 pb-1 px-2">
+      {data.map((d, idx) => {
+        const val = Number(d[dataKey] || 0);
+        const pct = Math.max(6, Math.round((val / maxVal) * 100));
         return (
-          <div key={index} className="group flex h-full flex-1 flex-col items-center justify-end gap-2">
-            <span className="mono text-[8px] text-muted opacity-0 transition-opacity group-hover:opacity-100">
-              {value}{unit}
+          <div key={idx} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group">
+            <span className="text-[10px] font-mono text-zinc-400 opacity-0 group-hover:opacity-100 transition-opacity">
+              {val}{unit}
             </span>
-            <div
-              className="w-full max-w-[36px] rounded-t-[2px] transition-opacity group-hover:opacity-100"
-              style={{ height: `${pct}%`, backgroundColor: color, opacity: 0.72 }}
-            />
-            <span className="mono w-full truncate text-center text-[7.5px] uppercase tracking-[0.08em] text-faint">
-              {entry[labelKey]}
-            </span>
+            <div className="w-full max-w-[34px] rounded-t-sm transition-all" style={{ height: `${pct}%`, backgroundColor: color, opacity: 0.85 }} />
+            <span className="text-[10px] text-zinc-500 truncate max-w-full">{d[labelKey]}</span>
           </div>
         );
       })}
     </div>
-  );
-}
-
-export function Sparkline({ data = [], dataKey = 'score', color = '#cdff3f', className }) {
-  const values = data.slice(-12).map((entry) => Number(entry[dataKey] || 0));
-  if (values.length < 2) return null;
-
-  const max = Math.max(...values);
-  const min = Math.min(...values);
-  const points = values
-    .map((value, index) => {
-      const x = (index / (values.length - 1)) * 100;
-      const y = 28 - ((value - min) / (max - min || 1)) * 24;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(' ');
-
-  return (
-    <svg viewBox="0 0 100 30" preserveAspectRatio="none" className={className} aria-hidden="true">
-      <polyline points={points} fill="none" stroke={color} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-    </svg>
   );
 }

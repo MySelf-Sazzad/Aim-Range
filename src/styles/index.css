@@ -1,412 +1,71 @@
 @import "tailwindcss";
 
-@theme {
-  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-  --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
-  --font-serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace;
-
-  --color-void: #0a0b09;
-  --color-surface: #10110e;
-  --color-surface-2: #161712;
-  --color-line: #26281f;
-  --color-line-strong: #3b3e31;
-  --color-ink: #f1f2e9;
-  --color-muted: #9a9d8f;
-  --color-faint: #6b6e61;
-  --color-accent: #cdff3f;
-  --color-accent-deep: #a8d424;
-  --color-danger: #ff8072;
-  --color-ok: #85dda3;
-  --color-warn: #efc879;
-}
-
 @layer base {
-  html {
-    color-scheme: dark;
-    scroll-behavior: smooth;
+  :root {
+    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+    --font-display: 'Rajdhani', 'Inter', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
   }
 
   body {
-    margin: 0;
     font-family: var(--font-sans);
-    background-color: var(--color-void);
-    color: var(--color-ink);
+    background-color: #090b0f;
+    color: #f4f4f5;
     overflow-x: hidden;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
   }
 
-  h1, h2, h3, h4, h5 {
+  h1, h2, h3, .font-display {
     font-family: var(--font-display);
-    font-weight: 500;
-    letter-spacing: -0.02em;
+    letter-spacing: 0.03em;
   }
 
-  button, [role='button'], select, input[type='checkbox'], input[type='range'] {
-    cursor: pointer;
-  }
-
-  button:disabled {
-    cursor: not-allowed;
-  }
-
-  ::selection {
-    background: var(--color-accent);
-    color: var(--color-void);
-  }
-
-  :focus-visible {
-    outline: 1px solid var(--color-accent);
-    outline-offset: 3px;
-    border-radius: 2px;
-  }
-
-  img {
-    display: block;
-  }
-
-  /* film grain over the whole interface */
-  body::after {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
-    pointer-events: none;
-    opacity: 0.028;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    mix-blend-mode: soft-light;
-  }
-}
-
-@layer components {
-  .font-display {
-    font-family: var(--font-display);
-  }
-
-  .mono {
+  .font-mono-num {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-    font-feature-settings: 'ss01' 1;
-  }
-
-  .eyebrow {
-    font-family: var(--font-mono);
-    font-size: 10px;
-    font-weight: 500;
-    line-height: 1.4;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--color-faint);
-  }
-
-  .panel {
-    position: relative;
-    border: 1px solid var(--color-line);
-    border-radius: 14px;
-    background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.022), rgba(255, 255, 255, 0) 140px),
-      var(--color-surface);
-  }
-
-  .panel-flat {
-    position: relative;
-    border: 1px solid var(--color-line);
-    border-radius: 14px;
-    background: var(--color-surface);
-  }
-
-  .panel-inset {
-    border: 1px solid var(--color-line);
-    border-radius: 10px;
-    background: rgba(0, 0, 0, 0.18);
-  }
-
-  .panel-hover {
-    transition: border-color 180ms ease, background-color 180ms ease;
-  }
-
-  .panel-hover:hover {
-    border-color: var(--color-line-strong);
-  }
-
-  .field {
-    width: 100%;
-    border: 1px solid var(--color-line);
-    border-radius: 8px;
-    background: rgba(0, 0, 0, 0.28);
-    padding: 9px 12px;
-    font-size: 13px;
-    line-height: 1.4;
-    color: var(--color-ink);
-    transition: border-color 150ms ease, background-color 150ms ease;
-  }
-
-  .field::placeholder {
-    color: var(--color-faint);
-  }
-
-  .field:hover {
-    border-color: var(--color-line-strong);
-  }
-
-  .field:focus {
-    outline: none;
-    border-color: var(--color-accent);
-    background: rgba(0, 0, 0, 0.38);
-  }
-
-  select.field {
-    appearance: none;
-    padding-right: 34px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239a9d8f' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 12px center;
-  }
-
-  .checkbox {
-    accent-color: var(--color-accent);
-    width: 15px;
-    height: 15px;
-  }
-
-  /* Range sliders */
-  .range {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 100%;
-    height: 20px;
-    background: transparent;
-    cursor: pointer;
-  }
-
-  .range::-webkit-slider-runnable-track {
-    height: 2px;
-    border-radius: 999px;
-    background: var(--color-line-strong);
-  }
-
-  .range::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 12px;
-    height: 12px;
-    margin-top: -5px;
-    border-radius: 999px;
-    background: var(--color-accent);
-    border: 2px solid var(--color-void);
-    box-shadow: 0 0 0 1px var(--color-accent);
-    transition: transform 120ms ease;
-  }
-
-  .range:hover::-webkit-slider-thumb {
-    transform: scale(1.15);
-  }
-
-  .range::-moz-range-track {
-    height: 2px;
-    border-radius: 999px;
-    background: var(--color-line-strong);
-  }
-
-  .range::-moz-range-thumb {
-    width: 12px;
-    height: 12px;
-    border-radius: 999px;
-    background: var(--color-accent);
-    border: 2px solid var(--color-void);
-    box-shadow: 0 0 0 1px var(--color-accent);
-  }
-
-  .kbd {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 19px;
-    padding: 1px 5px;
-    border: 1px solid var(--color-line);
-    border-bottom-color: var(--color-line-strong);
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.03);
-    font-family: var(--font-mono);
-    font-size: 9px;
-    line-height: 1.5;
-    color: var(--color-muted);
-  }
-
-  .data-table {
-    width: 100%;
-    border-collapse: collapse;
-    text-align: left;
-    font-size: 12px;
-  }
-
-  .data-table thead th {
-    padding: 10px 16px;
-    border-bottom: 1px solid var(--color-line);
-    font-family: var(--font-mono);
-    font-size: 9.5px;
-    font-weight: 500;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    white-space: nowrap;
-    color: var(--color-faint);
-  }
-
-  .data-table tbody td {
-    padding: 12px 16px;
-    border-bottom: 1px solid rgba(38, 40, 31, 0.55);
-    color: var(--color-muted);
-    vertical-align: middle;
-  }
-
-  .data-table tbody tr:last-child td {
-    border-bottom: 0;
-  }
-
-  .data-table tbody tr {
-    transition: background-color 140ms ease;
-  }
-
-  .data-table tbody tr:hover {
-    background: rgba(255, 255, 255, 0.02);
-  }
-
-  .range-grid {
-    background-image:
-      linear-gradient(to right, rgba(241, 242, 233, 0.045) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(241, 242, 233, 0.045) 1px, transparent 1px);
-    background-size: 72px 72px;
-  }
-
-  .range-grid-fine {
-    background-image:
-      linear-gradient(to right, rgba(241, 242, 233, 0.055) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(241, 242, 233, 0.055) 1px, transparent 1px);
-    background-size: 28px 28px;
-  }
-
-  .app-canvas {
-    background-image:
-      radial-gradient(760px 420px at 78% -12%, rgba(205, 255, 63, 0.045), transparent 70%),
-      linear-gradient(to right, rgba(241, 242, 233, 0.022) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(241, 242, 233, 0.022) 1px, transparent 1px);
-    background-size: auto, 80px 80px, 80px 80px;
-  }
-
-  .scan-line {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    height: 26%;
-    background: linear-gradient(to bottom, transparent, rgba(205, 255, 63, 0.05), transparent);
-    animation: scan-sweep 8s linear infinite;
-    pointer-events: none;
-  }
-
-  .status-dot {
-    position: relative;
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    border-radius: 999px;
-    background: var(--color-accent);
-    box-shadow: 0 0 0 3px rgba(205, 255, 63, 0.12);
-  }
-
-  .link-arrow {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--color-muted);
-    transition: color 150ms ease;
-  }
-
-  .link-arrow svg {
-    transition: transform 160ms ease;
-  }
-
-  .link-arrow:hover {
-    color: var(--color-ink);
-  }
-
-  .link-arrow:hover svg {
-    transform: translate(2px, -2px);
   }
 }
 
-@keyframes scan-sweep {
-  0% {
-    transform: translateY(-30%);
-    opacity: 0;
-  }
-  12% {
-    opacity: 1;
-  }
-  88% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(420%);
-    opacity: 0;
-  }
+.tactical-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
 }
 
-@keyframes pulse-soft {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.35;
-  }
+.esports-panel {
+  background: linear-gradient(160deg, rgba(24, 27, 34, 0.92), rgba(13, 15, 20, 0.96));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 
-.animate-pulse-soft {
-  animation: pulse-soft 2.4s ease-in-out infinite;
+.esports-accent-border {
+  position: relative;
 }
 
-/* Scrollbars */
+.esports-accent-border::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3px;
+  height: 100%;
+  background: #ff4655;
+}
+
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: #0d0f14;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2b2e24;
-  border: 3px solid var(--color-void);
-  border-radius: 999px;
+  background: #272b36;
+  border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #4a4e3b;
-}
-
-* {
-  scrollbar-color: #2b2e24 transparent;
-  scrollbar-width: thin;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
-  .scan-line,
-  .animate-pulse-soft {
-    animation: none;
-  }
-
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
+  background: #ff4655;
 }

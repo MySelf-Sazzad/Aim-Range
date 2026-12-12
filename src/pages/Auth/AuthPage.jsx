@@ -1,15 +1,9 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowRight, LogIn, Shield, UserPlus } from 'lucide-react';
+import { Shield, LogIn, UserPlus, ArrowRight, AlertCircle } from 'lucide-react';
 import { Navbar } from '../../components/Navbar/Navbar.jsx';
 import { loginUser, registerUser } from '../../services/auth.js';
 import { useApp } from '../../context/AppContext.jsx';
-import { Button, LogoMark } from '../../components/ui/index.jsx';
-
-const MODES = [
-  { id: 'login', label: 'Sign in', icon: LogIn },
-  { id: 'register', label: 'Create account', icon: UserPlus },
-];
 
 export function AuthPage() {
   const navigate = useNavigate();
@@ -41,182 +35,132 @@ export function AuthPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-void">
+    <div className="min-h-screen bg-[#090b0f] tactical-grid flex flex-col">
       <Navbar />
-      <div className="relative flex flex-1 items-center justify-center p-4 sm:p-6">
-        <div className="range-grid pointer-events-none absolute inset-0 opacity-40 [mask-image:radial-gradient(ellipse_at_center,black,transparent_70%)]" />
-
-        <div className="panel relative grid w-full max-w-4xl overflow-hidden lg:grid-cols-12">
-          <div className="relative hidden flex-col justify-between border-r border-line bg-black/25 p-8 lg:col-span-5 lg:flex">
-            <div className="scan-line" />
-            <div className="relative">
-              <div className="flex items-center gap-2.5">
-                <span className="grid h-8 w-8 place-items-center rounded-[7px] border border-line bg-surface text-accent">
-                  <LogoMark className="h-[18px] w-[18px]" />
-                </span>
-                <span className="font-display text-[16px] font-semibold tracking-[-0.025em] text-ink">AIMRANGE</span>
-              </div>
-
-              <div className="mt-14">
-                <div className="eyebrow">Account / sync</div>
-                <h1 className="mt-3 font-display text-[34px] font-medium leading-[0.98] tracking-[-0.04em] text-ink">
-                  Your aim,
-                  <br />
-                  <span className="font-serif font-normal italic tracking-[-0.01em] text-accent">on record.</span>
-                </h1>
-                <p className="mt-4 text-[12px] leading-relaxed text-muted">
-                  A profile keeps your sensitivity, crosshair library, training log, and verified leaderboard entries
-                  tied together across devices.
-                </p>
-              </div>
-            </div>
-
-            <div className="relative space-y-2.5 border-t border-line pt-5">
-              {[
-                'Sensitivity & crosshair sync',
-                'Session history and analytics',
-                'Server-validated leaderboard runs',
-              ].map((item) => (
-                <div key={item} className="flex items-center gap-2.5">
-                  <span className="h-1 w-1 rounded-full bg-accent" />
-                  <span className="text-[11px] text-muted">{item}</span>
-                </div>
-              ))}
-            </div>
+      <div className="flex-1 flex items-center justify-center p-4">
+        <div className="w-full max-w-md esports-panel rounded-2xl p-6 sm:p-8 border border-white/10">
+          <div className="flex rounded-lg bg-black/40 p-1 border border-white/10 mb-6">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setError('');
+              }}
+              className={`flex-1 flex items-center justify-center gap-2 rounded-md py-2 text-sm font-semibold transition-colors cursor-pointer ${
+                mode === 'login' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              <LogIn className="h-4 w-4" />
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('register');
+                setError('');
+              }}
+              className={`flex-1 flex items-center justify-center gap-2 rounded-md py-2 text-sm font-semibold transition-colors cursor-pointer ${
+                mode === 'register' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              <UserPlus className="h-4 w-4" />
+              Create Account
+            </button>
           </div>
 
-          <div className="p-6 sm:p-8 lg:col-span-7">
-            <div className="flex rounded-lg border border-line bg-black/20 p-0.5">
-              {MODES.map((item) => {
-                const Icon = item.icon;
-                const active = mode === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setMode(item.id);
-                      setError('');
-                    }}
-                    aria-pressed={active}
-                    className={`flex flex-1 items-center justify-center gap-2 rounded-[6px] py-2 text-[11.5px] font-medium transition-colors ${
-                      active ? 'bg-white/[0.08] text-ink' : 'text-faint hover:text-ink'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" strokeWidth={1.7} />
-                    {item.label}
-                  </button>
-                );
-              })}
+          <h1 className="font-display text-3xl font-bold text-white uppercase">
+            {mode === 'login' ? 'Welcome Back, Agent' : 'Register AIM RANGE ID'}
+          </h1>
+          <p className="mt-1 text-xs text-zinc-400">
+            {mode === 'login'
+              ? 'Sign in to sync sensitivity, crosshairs, training history, and global leaderboard ranks.'
+              : 'Create a free profile to track long-term progress and compete on the global leaderboard.'}
+          </p>
+
+          {error && (
+            <div className="mt-4 flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2.5 text-xs text-rose-300">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{error}</span>
             </div>
+          )}
 
-            <div className="mt-6">
-              <h2 className="font-display text-[26px] font-medium leading-tight tracking-[-0.03em] text-ink">
-                {mode === 'login' ? 'Welcome back.' : 'Create your range ID.'}
-              </h2>
-              <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted">
-                {mode === 'login'
-                  ? 'Sign in to sync sensitivity, crosshairs, training history, and leaderboard ranks.'
-                  : 'Create a free profile to track long-term progress and compete on the global leaderboard.'}
-              </p>
-            </div>
-
-            {error && (
-              <div className="mt-4 flex items-center gap-2 rounded-lg border border-danger/25 bg-danger/[0.06] px-3 py-2.5 text-[11px] text-danger">
-                <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
-                <span>{error}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-              {mode === 'register' ? (
-                <>
-                  <label className="block">
-                    <span className="eyebrow mb-1.5 block">Username</span>
-                    <input
-                      type="text"
-                      required
-                      minLength={3}
-                      maxLength={24}
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      placeholder="e.g. ClearAngle"
-                      className="field"
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="eyebrow mb-1.5 block">Email</span>
-                    <input
-                      type="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@example.com"
-                      className="field"
-                    />
-                  </label>
-                </>
-              ) : (
-                <label className="block">
-                  <span className="eyebrow mb-1.5 block">Username or email</span>
+          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+            {mode === 'register' ? (
+              <>
+                <div>
+                  <label className="block text-xs font-medium text-zinc-300 mb-1">Username</label>
                   <input
                     type="text"
                     required
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="Username or email"
-                    className="field"
+                    minLength={3}
+                    maxLength={24}
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="e.g. AceVandal"
+                    className="w-full rounded-lg border border-white/10 bg-black/50 px-3.5 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
                   />
-                </label>
-              )}
-
-              <label className="block">
-                <span className="eyebrow mb-1.5 block">Password</span>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-zinc-300 mb-1">Email</label>
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="agent@aimrange.gg"
+                    className="w-full rounded-lg border border-white/10 bg-black/50 px-3.5 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
+                  />
+                </div>
+              </>
+            ) : (
+              <div>
+                <label className="block text-xs font-medium text-zinc-300 mb-1">Username or Email</label>
                 <input
-                  type="password"
+                  type="text"
                   required
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimum 6 characters"
-                  className="field"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder="Username or email"
+                  className="w-full rounded-lg border border-white/10 bg-black/50 px-3.5 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
                 />
-              </label>
+              </div>
+            )}
 
-              <Button variant="accent" size="lg" type="submit" disabled={loading} className="w-full">
-                {loading ? 'Authenticating…' : mode === 'login' ? 'Sign in' : 'Create account'}
-                {!loading && <ArrowRight className="h-4 w-4" strokeWidth={1.8} />}
-              </Button>
-            </form>
-
-            <div className="mt-6 border-t border-line pt-5">
-              <button
-                type="button"
-                onClick={() => navigate('/training')}
-                className="group flex w-full items-center justify-between gap-3 rounded-lg border border-line bg-black/15 px-4 py-3 text-left transition-colors hover:border-line-strong"
-              >
-                <span className="flex items-center gap-2.5">
-                  <Shield className="h-4 w-4 text-faint" strokeWidth={1.6} />
-                  <span>
-                    <span className="block text-[11.5px] font-medium text-muted group-hover:text-ink">
-                      Continue as guest
-                    </span>
-                    <span className="mt-0.5 block text-[10px] text-faint">Local settings and history only</span>
-                  </span>
-                </span>
-                <ArrowRight className="h-3.5 w-3.5 text-faint transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent" />
-              </button>
+            <div>
+              <label className="block text-xs font-medium text-zinc-300 mb-1">Password</label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Minimum 6 characters"
+                className="w-full rounded-lg border border-white/10 bg-black/50 px-3.5 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
+              />
             </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full rounded-lg bg-red-600 hover:bg-red-500 disabled:opacity-60 py-3 text-sm font-semibold text-white transition-colors cursor-pointer"
+            >
+              {loading ? 'Authenticating...' : mode === 'login' ? 'Sign In' : 'Create Account'}
+            </button>
+          </form>
+
+          <div className="mt-6 border-t border-white/10 pt-5">
+            <button
+              type="button"
+              onClick={() => navigate('/training')}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 py-2.5 text-xs font-medium text-zinc-300 cursor-pointer"
+            >
+              <Shield className="h-4 w-4 text-zinc-400" />
+              Continue as Guest (Local Settings Only)
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
           </div>
         </div>
       </div>
-
-      <footer className="border-t border-line px-4 py-4 sm:px-6">
-        <div className="mono mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-2 text-[8.5px] uppercase tracking-[0.12em] text-faint">
-          <span>© 2026 AIMRANGE</span>
-          <span>Fan-made · not affiliated with Riot Games</span>
-        </div>
-      </footer>
     </div>
   );
 }
